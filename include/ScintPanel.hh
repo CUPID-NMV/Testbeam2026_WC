@@ -38,6 +38,14 @@ class G4GenericMessenger;
 //   /wc/panel/optics true     scintillazione, WLS e SiPM (lento: ~10^5
 //                             fotoni per muone per pannello)
 //   /wc/panel/optics false    (default) solo energia depositata
+//   /wc/panel/grooveAirX X mm prova delle bolle nella colla (2026-11-13):
+//                             nei groove aria invece di EJ-500 per x < X.
+//                             Default -1000 mm, colla ovunque come nel MC
+//                             della collega; >= 625 mm, groove tutti a secco.
+//   /wc/panel/cladAbsLengthOut L m  assorbimento del cladding fuori dallo
+//                             scintillatore (default 10 m, la collega): corto
+//                             spegne la luce guidata dal cladding prima del
+//                             SiPM (prova delle bolle).
 class ScintPanel {
 public:
   static ScintPanel& Get();
@@ -71,6 +79,8 @@ private:
   const G4LogicalVolume* fSiPM;
   G4OpticalSurface* fOpBlack;
   G4GenericMessenger* fMessenger;
+  G4double fGrooveAirX;
+  G4double fCladAbsOut;
 };
 
 #endif

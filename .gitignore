@@ -84,3 +84,10 @@ src/tmp_jobs/
 /*.png
 !cupid_logo.png
 !lnflogo.png
+
+# ============================================================
+# Analisi del LNGS: risultati congelati e sviluppo (figure e notebook
+# coi dati del prototipo; il repository e' pubblico)
+# ============================================================
+Analysis_LNGS/
+Analysis_LNGS_dev/

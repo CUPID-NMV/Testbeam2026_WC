@@ -827,6 +827,21 @@ I CSV in root (`anode_current_*`, `saturation_*`, `counts_*`, `signal_counts_*`,
 
 ## Cose misurate e decise, da non ri-derivare
 
+### Cariche e ampiezze dei PMT: sempre la procedura v2 (decisione dell'utente, 2026-12-01)
+
+Da qui in avanti ogni analisi dei PMT del LNGS parte dalle **cariche v2**, applicate allo stesso modo a dati e MC
+(`Analysis_LNGS_dev/generatori/cariche_v2_lib.py`, cache in `Analysis_LNGS_dev/cache/cariche_v2/{dati,mc}`):
+1. piedistallo per cella del DRS4 (tabella della run, metodo PADME) tolto campione per campione;
+2. **base sottratta evento per evento**: media dei campioni fra 10 e 150 ns entro ±15 conteggi dalla loro mediana;
+3. cancello agganciato run per run: [t_ref − 20, t_ref + 100] ns, cioè 241-361 ns;
+4. diafonia SiPM → PMT tolta (nei dati);
+5. **piedistallo centrato a zero run per run** (file per file nel MC) prima di sommare le run.
+
+Risultato: σ del piedistallo 0.048 / 0.057 PE (PMT 20 / 21), 3σ = 0.14 / 0.17 PE; 1 PE = 1719 / 1709 ADC·ns. Anche le
+ampiezze (massimi) vengono dalle stesse tracce, con la base tolta evento per evento (chiavi `a20`, `a21` della cache). Le
+cache di prima (`cariche_corrette`, `cariche_finali`) e le analisi fatte con quelle restano solo per confronto.
+Controllo della procedura: `Analysis_LNGS_dev/cariche_v2/verifica_cariche_v2.ipynb`.
+
 ### Al testbeam a 45 gradi e' inclinato il MODULO, non il fascio
 
 E' la cosa che si sbaglia per prima, e produce un disaccordo DATI/MC che non

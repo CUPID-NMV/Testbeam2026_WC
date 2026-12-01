@@ -99,6 +99,12 @@ RunAction::RunAction() : G4UserRunAction() {
                                                    //    1 scintillazione nel nucleo delle fibre del WC, 2 Cherenkov
                                                    //    nel nucleo, 3 altro; -1 senza /wc/output/photonOrigin
   am->CreateNtupleDColumn("Ritardo_scint_ns");     // 7  scintillazione: ritardo di emissione rispetto al passo; se no 0
+  // la catena della particella carica che ha emesso il fotone (OrigineFotone.hh, OrigineCatena; 2026-11-18):
+  am->CreateNtupleIColumn("Vol_catena");           // 8  volume dove il neutro (gamma) ha messo in moto la prima carica:
+                                                   //    0 acqua, 1 nucleo fibre, 2 cladding fibre, 3 pareti HDPE,
+                                                   //    4 pettini/supporti HDPE, 5 vetro PMT, 6 pannelli, 7 aria, 8 altro
+  am->CreateNtupleIColumn("Proc_catena");          // 9  0 Compton, 1 fotoelettrico, 2 coppia, 3 altro neutro, 4 dal
+                                                   //    primario carico, 5 emesso dal primario; -1 senza photonOrigin
   am->FinishNtuple(1);
 
   // Ntuple 2: una riga per run (in multithread una per thread di lavoro):

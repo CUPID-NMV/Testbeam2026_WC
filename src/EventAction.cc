@@ -6,6 +6,7 @@
 #include "G4PrimaryParticle.hh"
 #include "G4GenericMessenger.hh"
 #include "OrigineFotone.hh"
+#include "CatenaOttica.hh"
 
 namespace {
 G4bool gOnlyActive = false;
@@ -23,6 +24,7 @@ void EventAction::CreateCommands() {
       "true: ogni fotone in \"Fotoni\" porta l'origine della sua catena (Origine: 0 Cherenkov in acqua, "
       "1 scintillazione nel nucleo delle fibre del WC, 2 Cherenkov nel nucleo, 3 altro) e, per la "
       "scintillazione, il ritardo di emissione (Ritardo_scint_ns). Di serie false (-1 e 0). Non cambia la fisica.");
+  CatenaOttica::CreaComandi();   // /wc/output/catenaFile (2026-11-26, di serie spenta)
 }
 
 G4bool OrigineFotone::Attiva() { return gPhotonOrigin; }
@@ -33,6 +35,7 @@ EventAction::~EventAction() {}
 void EventAction::BeginOfEventAction(const G4Event*) {
   fCountedPhotons.clear();
   fCountedPanelPhotons.clear();
+  CatenaOttica::InizioEvento();
   fEinit = 0.; fEdep = 0.; fTrackLength = 0.;
   fEdepFiber[0] = fEdepFiber[1] = fEdepFiber[2] = 0.;
   fNCerenkovProd = 0; fNCerenkovEntrati = 0;
@@ -79,6 +82,7 @@ void EventAction::AddSiPMPhoton(G4int k, G4bool detected, G4double time) {
 }
 
 void EventAction::EndOfEventAction(const G4Event* event) {
+  CatenaOttica::FineEvento(event->GetEventID());   // (di serie spenta) una riga per evento, sempre
   // Con /wc/output/onlyActive: niente riga per gli eventi in cui non succede
   // niente (l'84% dei gamma di Hall A). I fotoni in "Fotoni" ci sono solo
   // negli eventi attivi, che restano.

@@ -25,15 +25,29 @@
 #include "G4LogicalVolumeStore.hh"
 #include "G4SolidStore.hh"
 #include "G4GeometryManager.hh"
+#include "G4GenericMessenger.hh"
+#include "G4Element.hh"
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
 SingleModuleDetector::SingleModuleDetector(G4bool pannelli)
-: G4VUserDetectorConstruction(), fPannelli(pannelli) {}
+: G4VUserDetectorConstruction(), fPannelli(pannelli), fRiflettore("teflon"), fRaccordo(false), fScalaR(1.0), fScalaAbsAcqua(1.0), fAssClad(0.0), fMessenger(nullptr) {
+  fMessenger = new G4GenericMessenger(this, "/wc/ottica/", "ottica del prototipo (prima di /run/initialize)");
+  fMessenger->DeclareProperty("riflettore", fRiflettore,
+      "rivestimento interno del serbatoio: teflon (lambertiano, R 0.97, come prima) o mylar_al (alluminio speculare verso l'acqua)");
+  fMessenger->DeclareProperty("raccordo", fRaccordo,
+      "true: fibre fuori dall'acqua in un tubo di PMMA di 10 cm (diametri 10/8 mm), incollate, grasso ottico sul PMT");
+  fMessenger->DeclareProperty("scalaRiflettivita", fScalaR, "fattore sulla riflettivita' del rivestimento (di serie 1)");
+  // 2026-11-25: per vedere quanto deve assorbire l'acqua (demineralizzata, mesi nel tank) per dare la luce del testbeam
+  fMessenger->DeclareProperty("scalaAssorbimentoAcqua", fScalaAbsAcqua, "fattore sulla lunghezza d'assorbimento dell'acqua (di serie 1)");
+  // 2026-11-26: prova sui modi di cladding (luce intrappolata fra cladding e acqua/aria, che nel MC arriva tutta al PMT)
+  fMessenger->DeclareProperty("assorbimentoCladding", fAssClad,
+      "lunghezza d'assorbimento del cladding delle fibre in mm (di serie 0 = 10 m come prima); per esempio 50");
+}
 
-SingleModuleDetector::~SingleModuleDetector() {}
+SingleModuleDetector::~SingleModuleDetector() { delete fMessenger; }
 
 G4VPhysicalVolume* SingleModuleDetector::Construct() {
   G4NistManager* nist = G4NistManager::Instance();
@@ -60,6 +74,7 @@ G4VPhysicalVolume* SingleModuleDetector::Construct() {
   const G4int nWater = 5;
   G4double rIndexWater[] = {1.331, 1.333, 1.338, 1.344, 1.357};
   G4double absWater[]    = {12.0*m, 10.0*m, 8.0*m, 3.0*m, 0.5*m};
+  for (G4int i = 0; i < nWater; ++i) absWater[i] *= fScalaAbsAcqua;
   G4double rayleighWater[] = {5.0*m, 3.0*m, 1.5*m, 0.5*m, 0.1*m};
   G4MaterialPropertiesTable* mptWater = new G4MaterialPropertiesTable();
   mptWater->AddProperty("RINDEX",    energyWater, rIndexWater,   nWater);
@@ -99,11 +114,36 @@ G4VPhysicalVolume* SingleModuleDetector::Construct() {
   G4double energyTeflon[] = {2.755*eV, 3.099*eV, 4.132*eV, 4.959*eV};
   const G4int nTeflon = 4;
   G4double teflonRefl[] = {0.97, 0.96, 0.935, 0.91};
+  for (G4int i = 0; i < nTeflon; ++i) teflonRefl[i] = std::min(1.0, teflonRefl[i] * fScalaR);
   mptTeflon->AddProperty("REFLECTIVITY", energyTeflon, teflonRefl, nTeflon);
   teflonSurface->SetMaterialPropertiesTable(mptTeflon);
 
+  // Il prototipo vero (utente, 2026-11-25): niente Teflon, una pellicola di PE alluminizzata con l'alluminio verso
+  // l'acqua, su tutte le facce; si assume mylar alluminizzato da 0.1 mm. Riflettore metallico speculare. Riflettivita'
+  // dell'alluminio a incidenza normale IN ACQUA (n 1.33) dalle costanti ottiche (Rakic 1995):
+  // R = ((n_w - n)^2 + k^2) / ((n_w + n)^2 + k^2): 0.877 a 700 nm, 0.89-0.91 da 600 a 250 nm.
+  G4OpticalSurface* mylarSurface = new G4OpticalSurface("MylarAlSurface");
+  mylarSurface->SetType(dielectric_metal);
+  mylarSurface->SetModel(unified);
+  mylarSurface->SetFinish(polished);
+  G4double energyAl[] = {1.771*eV, 2.066*eV, 2.480*eV, 2.755*eV, 3.100*eV, 3.542*eV, 4.133*eV, 4.959*eV};
+  G4double reflAl[]   = {0.877,    0.892,    0.901,    0.902,    0.903,    0.905,    0.906,    0.908};
+  const G4int nAl = 8;
+  for (G4int i = 0; i < nAl; ++i) reflAl[i] = std::min(1.0, reflAl[i] * fScalaR);
+  G4MaterialPropertiesTable* mptMylar = new G4MaterialPropertiesTable();
+  mptMylar->AddProperty("REFLECTIVITY", energyAl, reflAl, nAl);
+  mylarSurface->SetMaterialPropertiesTable(mptMylar);
+  if (fRiflettore != "teflon" && fRiflettore != "mylar_al")
+    G4Exception("SingleModuleDetector", "Riflettore", FatalException, ("/wc/ottica/riflettore: teflon o mylar_al, non " + fRiflettore).c_str());
+  G4OpticalSurface* rivestimento = (fRiflettore == "mylar_al") ? mylarSurface : teflonSurface;
+  G4cout << "[ottica] rivestimento " << fRiflettore << " (riflettivita' x " << fScalaR << "), raccordo del fascio "
+         << (fRaccordo ? "PMMA 10 cm + colla + grasso" : "foro d'aria 9 mm (come prima)")
+         << ", assorbimento dell'acqua x " << fScalaAbsAcqua
+         << ", cladding " << (fAssClad > 0 ? std::to_string(fAssClad) + " mm" : G4String("10 m (di serie)")) << G4endl;
+
   G4double rIndexClad[] = {1.49, 1.49};
   G4double absClad[]    = {10.0*m, 10.0*m};
+  if (fAssClad > 0) absClad[0] = absClad[1] = fAssClad*mm;
   G4MaterialPropertiesTable* mptClad = new G4MaterialPropertiesTable();
   mptClad->AddProperty("RINDEX", energy, rIndexClad, nEntries);
   mptClad->AddProperty("ABSLENGTH", energy, absClad, nEntries);
@@ -161,7 +201,8 @@ G4VPhysicalVolume* SingleModuleDetector::Construct() {
   // --- TANK CON FORI PMT ---
   // =======================================================
   G4VSolid* solidTank = new G4Box("BaseTankBox", tankX, tankY, tankZ);
-  G4Tubs* subHole = new G4Tubs("SubHole", 0, 3.8*mm, 5.0*mm, 0, 360*deg);
+  // col raccordo il foro nel coperchio e' quello del tubo di PMMA (diametro esterno 10 mm)
+  G4Tubs* subHole = new G4Tubs("SubHole", 0, (fRaccordo ? 5.0 : 3.8)*mm, 5.0*mm, 0, 360*deg);
   G4ThreeVector holePosR( X_PMT, 0, 55.0*mm);
   G4ThreeVector holePosL(-X_PMT, 0, 55.0*mm);
   solidTank = new G4SubtractionSolid("Tank_Hole_R", solidTank, subHole, nullptr, holePosR);
@@ -181,7 +222,7 @@ G4VPhysicalVolume* SingleModuleDetector::Construct() {
   logicWater->SetVisAttributes(waterVis);
   G4VPhysicalVolume* physWater = new G4PVPlacement(0, G4ThreeVector(), logicWater, "WaterPhys", logicTank, false, 0, true);
 
-  new G4LogicalBorderSurface("TeflonBorder", physWater, physTank, teflonSurface);
+  new G4LogicalBorderSurface("TeflonBorder", physWater, physTank, rivestimento);
 
   // =======================================================
   // --- STRUMENTI PER LE FIBRE ---
@@ -323,8 +364,8 @@ G4VPhysicalVolume* SingleModuleDetector::Construct() {
           new G4PVPlacement(trMirrorL * trBW, lBunWater, "P_BunW_L", logicWater, false, f, false);
       }
 
-      // 5. Bundle verticale in HDPE (dentro il foro, nel World)
-      if (lBunHDPE) {
+      // 5. Bundle verticale in HDPE (dentro il foro, nel World); col raccordo il fascio sta nel tubo di PMMA (sotto)
+      if (lBunHDPE && !fRaccordo) {
           G4double zCH = waterZ + bundle_in_hdpe_len/2.0;
           G4Transform3D trBH = G4Translate3D(X_PMT + x_bun_offset, y_bun, zCH);
           new G4PVPlacement(trBH,             lBunHDPE, "P_BunH_R", logicWorld, false, f, false);
@@ -342,8 +383,49 @@ G4VPhysicalVolume* SingleModuleDetector::Construct() {
   G4LogicalVolume* lPMT_L = new G4LogicalVolume(sPMT, glass, "LogicPMT_L");
   lPMT_R->SetVisAttributes(pmtVis);
   lPMT_L->SetVisAttributes(pmtVis);
-  new G4PVPlacement(0, G4ThreeVector( X_PMT, 0, Z_PMT_center), lPMT_R, "PhysPMT_R", logicWorld, false, 0, false);
-  new G4PVPlacement(0, G4ThreeVector(-X_PMT, 0, Z_PMT_center), lPMT_L, "PhysPMT_L", logicWorld, false, 0, false);
+  G4double zPMT = Z_PMT_center;
+  if (fRaccordo) {
+    // Il raccordo vero (utente, 2026-11-25): le fibre escono dall'acqua ed entrano in un tubo di PMMA trasparente lungo
+    // 10 cm (diametro esterno 10 mm, interno 8 mm), incollate con colla ottica; il tubo e' accoppiato al vetro del PMT
+    // con grasso ottico. Qui: tubo dal pelo dell'acqua (z = 50 mm) a z = 150 mm, colla nel foro del tubo con le 37
+    // fibre dentro, 0.1 mm di grasso, poi il vetro del PMT (il fotocatodo, r 3.8 mm). Materiali coi nomi "WC_" per non
+    // toccare quelli dei pannelli ("Pan_"): colla n 1.56 (tipo EJ-500), grasso n 1.465 (silicone).
+    const G4double lenTubo = 100.0*mm, rEst = 5.0*mm, rInt = 4.0*mm, spGrasso = 0.1*mm;
+    G4Element* elC = nist->FindOrBuildElement("C");
+    G4Element* elH = nist->FindOrBuildElement("H");
+    G4Element* elO = nist->FindOrBuildElement("O");
+    G4Element* elSi = nist->FindOrBuildElement("Si");
+    G4Material* colla = new G4Material("WC_ColLaOttica", 1.2*g/cm3, 3);
+    colla->AddElement(elC, 18); colla->AddElement(elH, 20); colla->AddElement(elO, 3);
+    G4Material* grasso = new G4Material("WC_GrassoOttico", 1.0*g/cm3, 4);
+    grasso->AddElement(elSi, 1); grasso->AddElement(elO, 1); grasso->AddElement(elC, 2); grasso->AddElement(elH, 6);
+    G4double nColla[] = {1.56, 1.56}, nGrasso[] = {1.465, 1.465}, abs1m[] = {1.0*m, 1.0*m};
+    G4MaterialPropertiesTable* mptColla = new G4MaterialPropertiesTable();
+    mptColla->AddProperty("RINDEX", energy, nColla, nEntries); mptColla->AddProperty("ABSLENGTH", energy, abs1m, nEntries);
+    colla->SetMaterialPropertiesTable(mptColla);
+    G4MaterialPropertiesTable* mptGrasso = new G4MaterialPropertiesTable();
+    mptGrasso->AddProperty("RINDEX", energy, nGrasso, nEntries); mptGrasso->AddProperty("ABSLENGTH", energy, abs1m, nEntries);
+    grasso->SetMaterialPropertiesTable(mptGrasso);
+    // tubo di PMMA (stesso materiale e stesse proprieta' del cladding: G4_PLEXIGLASS, n 1.49)
+    G4LogicalVolume* lTubo = new G4LogicalVolume(new G4Tubs("TuboPMMA", 0, rEst, lenTubo/2, 0, 360*deg), cladMat, "TuboPMMALogic");
+    G4LogicalVolume* lColla = new G4LogicalVolume(new G4Tubs("CollaTubo", 0, rInt, lenTubo/2, 0, 360*deg), colla, "CollaTuboLogic");
+    new G4PVPlacement(0, G4ThreeVector(), lColla, "CollaTubo", lTubo, false, 0, true);
+    G4LogicalVolume* lFibTubo = makeStraight(lenTubo, "F_BunTubo");
+    lFibTubo->SetVisAttributes(bundleVis);
+    for (int f = 0; f < 37; f++)
+      new G4PVPlacement(0, G4ThreeVector(hexPos37[f].x(), hexPos37[f].y(), 0), lFibTubo, "P_BunTubo", lColla, false, f, true);
+    const G4double zTubo = waterZ + lenTubo/2;
+    G4Transform3D trTuboR = G4Translate3D(X_PMT, 0, zTubo);
+    new G4PVPlacement(trTuboR, lTubo, "TuboPMMA_R", logicWorld, false, 0, true);
+    new G4PVPlacement(trMirrorL * trTuboR, lTubo, "TuboPMMA_L", logicWorld, false, 1, true);
+    G4LogicalVolume* lGrasso = new G4LogicalVolume(new G4Tubs("Grasso", 0, rEst, spGrasso/2, 0, 360*deg), grasso, "GrassoLogic");
+    const G4double zGrasso = waterZ + lenTubo + spGrasso/2;
+    new G4PVPlacement(0, G4ThreeVector( X_PMT, 0, zGrasso), lGrasso, "Grasso_R", logicWorld, false, 0, true);
+    new G4PVPlacement(0, G4ThreeVector(-X_PMT, 0, zGrasso), lGrasso, "Grasso_L", logicWorld, false, 1, true);
+    zPMT = waterZ + lenTubo + spGrasso + 0.5*mm;
+  }
+  new G4PVPlacement(0, G4ThreeVector( X_PMT, 0, zPMT), lPMT_R, "PhysPMT_R", logicWorld, false, 0, fRaccordo);
+  new G4PVPlacement(0, G4ThreeVector(-X_PMT, 0, zPMT), lPMT_L, "PhysPMT_L", logicWorld, false, 0, fRaccordo);
 
   // =======================================================
   // --- PANNELLI SCINTILLATORI SOTTO IL SERBATOIO (solo "single_pan3") ---

@@ -65,14 +65,19 @@ G4bool PMTSD::ProcessHits(G4Step* aStep, G4TouchableHistory*) {
   am->FillNtupleIColumn(1, 5, -1);   // Detected: per i PMT la QE la applica il digitizer
   // origine della catena del fotone e ritardo di emissione della scintillazione
   // (OrigineFotone.hh; senza /wc/output/photonOrigin: -1 e 0)
-  G4int origine = OrigineFotone::Ignota;
+  // e la catena della particella carica che l'ha emesso (2026-11-18; -1 se non c'e')
+  G4int origine = OrigineFotone::Ignota, volCatena = -1, procCatena = -1;
   G4double ritardo = 0.;
   if (const auto* info = dynamic_cast<const OrigineFotone*>(aStep->GetTrack()->GetUserInformation())) {
     origine = info->Origine();
     ritardo = info->Ritardo();
+    volCatena = info->VolCatena();
+    procCatena = info->ProcCatena();
   }
   am->FillNtupleIColumn(1, 6, origine);
   am->FillNtupleDColumn(1, 7, ritardo/ns);
+  am->FillNtupleIColumn(1, 8, volCatena);
+  am->FillNtupleIColumn(1, 9, procCatena);
   am->AddNtupleRow(1);
 
   aStep->GetTrack()->SetTrackStatus(fStopAndKill);

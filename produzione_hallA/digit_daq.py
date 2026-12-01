@@ -152,6 +152,28 @@ MARGINE = 25.0                                   # conteggi: il rumore puo' port
 QE_WL = [200, 250, 300, 350, 380, 400, 420, 450, 500, 550, 600, 650, 700]
 QE = [0.18, 0.25, 0.30, 0.34, 0.35, 0.34, 0.32, 0.28, 0.18, 0.08, 0.03, 0.005, 0.0]
 SPE_RES = 0.40
+
+
+def guadagni_pe(rng, pmt, P):
+    """Guadagno di ogni fotoelettrone della luce dei PMT (pmt: 0 = ch20, 1 = ch21). Di serie max(0, N(1, SPE_RES)), con
+    gli stessi numeri casuali di sempre. Con "risposta_spe" in parametri.json (--risposta-spe, 2026-11-25: modello M2
+    fittato sugli impulsi casuali dei dati, Analysis_LNGS_dev/spe_modello.ipynb) per ogni PMT:
+    (1 - f_bassa) N(mu, sigma) troncata a 0 + f_bassa Exp(tau)."""
+    R = P.get("risposta_spe")
+    if not R:
+        return np.maximum(0.0, rng.normal(1.0, SPE_RES, len(pmt)))
+    from scipy.special import ndtr, ndtri
+    g = np.empty(len(pmt))
+    u, v = rng.random(len(pmt)), rng.random(len(pmt))
+    for jj, c in enumerate(("20", "21")):
+        m = pmt == jj
+        r = R[c]
+        mu, sg, fb, tau = float(r["mu"]), float(r["sigma"]), float(r["f_bassa"]), float(r["tau"])
+        bassa = u[m] < fb
+        a0 = ndtr(-mu / sg)                                  # normale troncata a 0: inversa della cumulativa
+        gm = mu + sg * ndtri(a0 + v[m] * (1.0 - a0))
+        g[m] = np.where(bassa, -tau * np.log1p(-v[m]), gm)
+    return g
 TTS_SIGMA = 0.3 / 2.355
 
 SORGENTE_BUIO = 4                                # "sorgente" e SourceType degli impulsi propri dei PMT (buio)
@@ -267,6 +289,11 @@ class Catena:
         self.soglia = np.array(P["soglia_conteggi"])
         self.rit = np.array(P["ritardo_ns"])
         self.tx_sipm, self.tx_pmt = tx["tx_sipm"], tx["tx_pmt"]
+        # 2026-11-30: istante del trigger dei PMT per molteplicita' (un PMT solo / tutti e due sopra soglia), solo con
+        # l'opzione --tx-pmt-molteplicita (tempi_trigger.npz da tempi_pmt); di serie la distribuzione unica di prima
+        self.tx_pmt1 = self.tx_pmt2 = None
+        if P.get("tx_pmt_molteplicita"):
+            self.tx_pmt1, self.tx_pmt2 = tx["tx_pmt1"], tx["tx_pmt2"]
         L = np.load(P.get("libreria_pmt", LIB_PMT))     # parametri.json senza la chiave: la libreria di prima
         self.K = float(L["K_adcns_per_pe"])
         self.xp = L["forma_x_ns"]
@@ -307,6 +334,14 @@ class Catena:
         c = self.cat.c[k]
         n = self.rng.poisson(c["dcr"] * (hi - lo) * 1e-9)
         return self.cat.pixel_k(self.rng.uniform(lo, hi, n), k)
+
+    def scegli_tx(self, rng, tipo, n_pmt):
+        """Istante dell'attraversamento del canale del trigger nella finestra, dai dati (un solo numero casuale)."""
+        if tipo:
+            return float(rng.choice(self.tx_sipm))
+        if self.tx_pmt1 is not None:
+            return float(rng.choice(self.tx_pmt1 if n_pmt <= 1 else self.tx_pmt2))
+        return float(rng.choice(self.tx_pmt))
 
     @staticmethod
     def griglia(fase, lo, hi):
@@ -385,7 +420,7 @@ class Catena:
                 lo, hi = cross[j0] - self.cat.c[k]["pre_ns"] - 1500.0, cross[j0] + 3500.0
                 buio[k] = (*self.buio(k, lo, hi), lo, hi)
         tipo = j0 in SIPM
-        tx = float(rng.choice(self.tx_sipm if tipo else self.tx_pmt))
+        tx = self.scegli_tx(rng, tipo, int(np.isfinite(cross[[j for j in PMT]]).sum()))
         w0 = fase + DT * np.round((cross[j0] - tx - fase) / DT)
         u_eff = self.rng_eff.random(len(PMT)) if self.eff else None     # una volta per evento e per PMT
         for _ in range(4):
@@ -410,7 +445,7 @@ class Catena:
                 return None                      # col rumore non passa nessuno: niente trigger
             if (j1 in SIPM) != tipo:             # scatta per primo l'altro tipo di rivelatore
                 tipo = j1 in SIPM
-                tx = float(rng.choice(self.tx_sipm if tipo else self.tx_pmt))
+                tx = self.scegli_tx(rng, tipo, int(np.isfinite(tx_mis[[j for j in PMT]]).sum()))
             passo = np.round((tx_mis[j1] - tx) / DT)
             if passo == 0:
                 break
@@ -435,8 +470,9 @@ def digitalizza(catena, file_root, t0_s, rate, durata_s, sorgente):
     rng = catena.rng
     fotoni = catena.P.get("luce", "mappa") == "fotoni"
     scint = catena.P.get("scintillazione")       # {"scala": S, "tempi": [[pesi], [tau ns]] o None}: vedi campione
+    acqua = catena.P.get("luce_acqua")           # {"scala": E} (2026-11-25): vedi campione
     colonne_f = ["EventID", "PMT_ID", "E_Hit_eV", "Arrival_Time_ns", "Detected"]
-    if scint:
+    if scint or acqua:
         colonne_f += ["Origine", "Ritardo_scint_ns"]
     with uproot.open(file_root) as f:
         e = f["Eventi"].arrays(COLONNE, library="np")
@@ -454,8 +490,9 @@ def digitalizza(catena, file_root, t0_s, rate, durata_s, sorgente):
     pev = ph["EventID"][acc].astype(np.int64)
     pid = ph["PMT_ID"][acc].astype(int)
     pt = ph["Arrival_Time_ns"][acc] + rng.normal(0, TTS_SIGMA, acc.sum())
-    pg = np.maximum(0.0, rng.normal(1.0, SPE_RES, acc.sum()))
-    if scint:
+    pg = guadagni_pe(rng, ph["PMT_ID"][acc].astype(int), catena.P)
+    if scint or acqua:
+        sc = scint or {"scala": 1.0, "tempi": None}
         # scintillazione delle fibre riscalata (2026-11-10): ogni fotone di
         # scintillazione del nucleo (Origine 1, /wc/output/photonOrigin) resta
         # con probabilita' "scala", e se ci sono "tempi" il suo ritardo di
@@ -467,11 +504,17 @@ def digitalizza(catena, file_root, t0_s, rate, durata_s, sorgente):
             raise SystemExit("%s: i fotoni non hanno l'etichetta d'origine (produzione senza /wc/output/photonOrigin)" % file_root)
         rs = rng.spawn(1)[0]
         s1 = org == 1
-        tieni_f = ~s1 | (rs.random(len(org)) < float(scint["scala"]))
-        if scint.get("tempi"):
-            w, tau = np.asarray(scint["tempi"][0], float), np.asarray(scint["tempi"][1], float)
+        tieni_f = ~s1 | (rs.random(len(org)) < float(sc["scala"]))
+        if sc.get("tempi"):
+            w, tau = np.asarray(sc["tempi"][0], float), np.asarray(sc["tempi"][1], float)
             pt = pt.copy()
             pt[s1] += rs.exponential(tau[rs.choice(len(w), s1.sum(), p=w / w.sum())]) - rit[s1]
+        if acqua:
+            # luce Cherenkov dell'acqua riscalata (2026-11-25, misura del testbeam, Analysis_testbeam_luce): ogni
+            # fotoelettrone d'origine 0 (Cherenkov nato nell'acqua) resta con probabilita' "scala". Generatore figlio a
+            # parte, dopo la scintillazione: senza l'opzione l'uscita non cambia
+            ra = rng.spawn(1)[0]
+            tieni_f = tieni_f & ((org != 0) | (ra.random(len(org)) < float(acqua["scala"])))
         pev, pid, pt, pg = pev[tieni_f], pid[tieni_f], pt[tieni_f], pg[tieni_f]
     o = np.argsort(pev, kind="stable")
     pev, pid, pt, pg = pev[o], pid[o], pt[o], pg[o]
@@ -977,6 +1020,8 @@ def cmd_campione(a):
     import uproot
     P = json.load(open(os.path.join(a.parametri, "parametri.json")))
     P["luce"], P["campione"] = a.luce, os.path.abspath(a.cartella)
+    if a.tx_pmt_molteplicita:
+        P["tx_pmt_molteplicita"] = True
     if a.scala_scint is not None or a.tempi_scint:
         if a.scala_scint is not None and not 0 <= a.scala_scint <= 1:
             sys.exit("--scala-scint va fra 0 e 1: si possono togliere fotoni, non aggiungerne")
@@ -987,6 +1032,10 @@ def cmd_campione(a):
                 sys.exit("--tempi-scint: tanti pesi quanti tempi, es. 0.6,0.23,0.17/2.26,11.8,24.8")
             tempi = [w, tau]
         P["scintillazione"] = {"scala": 1.0 if a.scala_scint is None else a.scala_scint, "tempi": tempi}
+    if a.scala_acqua is not None:                # 2026-11-25: luce Cherenkov dell'acqua dalla misura del testbeam
+        if not 0 < a.scala_acqua <= 1:
+            sys.exit("--scala-acqua va fra 0 e 1: si possono togliere fotoni, non aggiungerne")
+        P["luce_acqua"] = {"scala": a.scala_acqua}
     if a.scala_luce_sipm:
         if a.luce == "fotoni":
             sys.exit("--scala-luce-sipm vale con la luce dalla mappa, non con --luce fotoni")
@@ -994,6 +1043,13 @@ def cmd_campione(a):
         if len(f) != 3 or min(f) <= 0:
             sys.exit("--scala-luce-sipm: tre fattori positivi, per ch16, ch17, ch18 (es. 1.59,1.73,2.10)")
         P["scala_luce_sipm"] = f
+    if a.risposta_spe:                           # 2026-11-25: risposta al singolo PE dei PMT dai dati (guadagni_pe)
+        R = json.load(open(a.risposta_spe))
+        R = R.get("risposta_spe", R)
+        if set(R) != {"20", "21"} or any(set(R[c]) < {"mu", "sigma", "f_bassa", "tau"} for c in R):
+            sys.exit("--risposta-spe: servono, per \"20\" e \"21\", mu, sigma, f_bassa, tau")
+        P["risposta_spe"] = {c: {k: float(R[c][k]) for k in ("mu", "sigma", "f_bassa", "tau")} for c in ("20", "21")}
+        P["risposta_spe_file"] = os.path.abspath(a.risposta_spe)
     if a.mappa:
         if a.luce == "fotoni":
             sys.exit("--mappa vale con la luce dalla mappa, non con --luce fotoni")
@@ -1018,14 +1074,34 @@ def cmd_campione(a):
     L = [("parte_%04d" % i, f, t0[i], a.rate, durata, sorgente, [3, i], os.path.join(fuori, "parte_%04d.npz" % i))
          for i, f in enumerate(files)]
     esegui([x for x in L if a.rifai or not os.path.exists(x[-1])], a)
-    # le run: il campione e' piccolo, sta tutto in memoria
-    Z = [dict(np.load(x[-1])) for x in L]
+    # le run. 2026-12-01: le forme d'onda non stanno piu' tutte in memoria (offset 30: ~1.5 milioni di eventi, ~15 GB):
+    # si leggono dai pezzi solo per la run che si scrive (stesso ordine e stesso contenuto di prima)
+    Z = []
+    for x in L:
+        with np.load(x[-1]) as z_:
+            Z.append({k: z_[k] for k in z_.files if k != "wf"})
     t = np.concatenate([z["t_s"] for z in Z])
     if len(t) == 0:
         sys.exit("nessun evento fa scattare il trigger")
     o = np.argsort(t, kind="stable")
-    t, W = t[o], np.concatenate([z["wf"] for z in Z])[o]
-    V = {k: np.concatenate([z[k] for z in Z])[o] for k in Z[0] if k != "wf" and Z[0][k].ndim > 0}
+    pz_ = np.concatenate([np.full(len(z["t_s"]), i, np.int32) for i, z in enumerate(Z)])[o]      # pezzo di ogni evento
+    rg_ = np.concatenate([np.arange(len(z["t_s"])) for z in Z])[o]                                # riga nel pezzo
+    _wf = {}
+
+    def forme(sel):
+        Wb = None
+        for i in np.unique(pz_[sel]):
+            if i not in _wf:
+                _wf.clear()
+                with np.load(L[int(i)][-1]) as z_:
+                    _wf[i] = z_["wf"]
+            m = pz_[sel] == i
+            if Wb is None:
+                Wb = np.empty((len(pz_[sel]),) + _wf[i].shape[1:], _wf[i].dtype)
+            Wb[m] = _wf[i][rg_[sel][m]]
+        return Wb
+    t = t[o]
+    V = {k: np.concatenate([z[k] for z in Z])[o] for k in Z[0] if Z[0][k].ndim > 0}
     V["pezzo"] = np.concatenate([np.full(len(z["t_s"]), i, np.int16) for i, z in enumerate(Z)])[o]
     prefisso = a.prefisso or "MC_%s_%s__54-0V_" % (os.path.basename(os.path.normpath(a.cartella)), a.luce)
     cartella = os.path.join(a.uscita, "run")
@@ -1044,7 +1120,7 @@ def cmd_campione(a):
         h5 = os.path.join(cartella, nome + ".h5")
         info = {"programma": os.path.abspath(__file__), "campione": P["campione"], "luce": a.luce, "rate_hz": a.rate,
                 "t_inizio_s": t_prima, "t_fine_s": t_fine, "parametri": json.dumps(P)}
-        scrivi_run(h5, numero, W[s], ttt, sic, inizio_unix + t_prima, {k: v[s] for k, v in V.items()}, info)
+        scrivi_run(h5, numero, forme(s), ttt, sic, inizio_unix + t_prima, {k: v[s] for k, v in V.items()}, info)
         with open(h5, "rb") as fi, gzip.open(h5 + ".gz.tmp", "wb", compresslevel=6) as fo:
             shutil.copyfileobj(fi, fo, 16 << 20)
         os.replace(h5 + ".gz.tmp", h5 + ".gz")
@@ -1077,6 +1153,8 @@ def cmd_buio(a):
         elif not s or float(s["rate_hz"]) < 0 or not len(s["p_npe"]) or min(s["p_npe"]) < 0 or sum(s["p_npe"]) <= 0:
             sys.exit("--spettro: per \"20\" e \"21\" servono rate_hz >= 0 e p_npe (probabilita' di 1, 2, ... PE), o spettro_G")
     P["campione"] = "buio dei PMT"
+    if a.tx_pmt_molteplicita:
+        P["tx_pmt_molteplicita"] = True
     P["buio_pmt"] = {"spettro": os.path.abspath(a.spettro), "20": S["20"], "21": S["21"]}
     qui = os.path.join(a.uscita, "parametri.json")
     if os.path.exists(qui) and json.load(open(qui)) != P:
@@ -1133,6 +1211,58 @@ def cmd_buio(a):
         t_prima = t_fine
 
 
+def cmd_tempi_pmt(a):
+    """2026-11-30: dalle run vere di prepara (parametri.json della cartella --parametri), l'istante dell'attraversamento
+    del trigger dei PMT separato per molteplicita': tx_pmt1 negli eventi col solo trigger dei PMT e UN PMT sopra soglia,
+    tx_pmt2 con tutti e due; in tutti e due i casi l'attraversamento dell'impulso alla posizione del trigger (vedi sotto).
+    Scrive in USCITA parametri.json (copiato) e tempi_trigger.npz (quello
+    di --parametri piu' tx_pmt1, tx_pmt2). Le run si cercano in --cartella-dati."""
+    P = json.load(open(os.path.join(a.parametri, "parametri.json")))
+    T = dict(np.load(os.path.join(a.parametri, "tempi_trigger.npz")))
+    soglia = P["soglia_conteggi"]
+    F = []
+    for nome in P["dati"]:
+        F.extend(caratteristiche(w, soglia) for w in leggi_run(os.path.join(a.cartella_dati, nome)))
+        print(nome, flush=True)
+    r = {k: np.concatenate([x[k] for x in F]) for k in F[0]}
+    sopra = r["amp"] >= np.array(soglia)
+    solo_pmt = sopra[:, 3:].any(axis=1) & ~sopra[:, :3].any(axis=1)
+    n_pmt = sopra[:, 3:].sum(axis=1)
+    tx = np.where(sopra & np.isfinite(r["tx"]), r["tx"], np.inf)      # 2026-11-30: tempo non definito (sopra soglia dal primo campione) = escluso
+    tx_pmt = tx[solo_pmt, 3:].min(axis=1)
+    tx_pmt = tx_pmt[np.isfinite(tx_pmt)]
+    # l'attraversamento dell'impulso che fa il trigger. Un attraversamento che sta piu' di 15 ns prima del suo massimo, o
+    # un impulso col massimo lontano dalla posizione del trigger, e' un impulsino che passa la soglia dell'analisi ma non
+    # quella del DAQ (dati: col massimo dell'evento alla posizione normale): se nell'evento c'e' un impulso di un PMT col
+    # massimo alla posizione del trigger (± 10 ns) si usa il suo attraversamento (o il massimo meno la distanza tipica,
+    # se il suo primo attraversamento e' un impulsino prima); se non c'e', il primo attraversamento come prima.
+    # Vale per gli eventi a un PMT (tx_pmt1) e a due PMT (tx_pmt2).
+    tm = r["tmax"]
+    nominale = float(np.nanmedian(np.where(sopra[:, 3:], tm[:, 3:], np.nan)[solo_pmt]))   # posizione del trigger
+    vicino = np.abs(tm[:, 3:] - nominale) < 10.0
+    normale = sopra[:, 3:] & vicino & (tm[:, 3:] - r["tx"][:, 3:] <= 15.0)
+    d_tip = float(np.median((r["tx"][:, 3:] - tm[:, 3:])[normale & solo_pmt[:, None]]))
+    cand = np.where(sopra[:, 3:] & vicino, np.where(normale, r["tx"][:, 3:], tm[:, 3:] + d_tip), np.inf)
+    txe = np.where(np.isfinite(cand).any(axis=1), cand.min(axis=1), tx[:, 3:].min(axis=1))
+    tx1, tx2 = txe[solo_pmt & (n_pmt == 1)], txe[solo_pmt & (n_pmt == 2)]
+    tx1, tx2 = tx1[np.isfinite(tx1)], tx2[np.isfinite(tx2)]
+    for k, m in ((1, solo_pmt & (n_pmt == 1)), (2, solo_pmt & (n_pmt == 2))):
+        cambiati = m & (np.abs(txe - tx[:, 3:].min(axis=1)) > 1e-3)
+        print("%d PMT: %d eventi su %d con l'attraversamento rimesso sull'impulso alla posizione del trigger (%.1f ns, "
+              "distanza tipica attraversamento-massimo %+.1f ns)" % (k, cambiati.sum(), m.sum(), nominale, d_tip))
+    print("tx_pmt: %d eventi (salvato %d), mediana %.1f ns, prima di 250 ns %.2f%%" % (len(tx_pmt), len(T["tx_pmt"]), np.median(tx_pmt), 100 * (tx_pmt < 250).mean()))
+    print("tx_pmt1 (un PMT): %d eventi, mediana %.1f ns, prima di 250 ns %.2f%%" % (len(tx1), np.median(tx1), 100 * (tx1 < 250).mean()))
+    print("tx_pmt2 (due PMT): %d eventi, mediana %.1f ns, prima di 250 ns %.2f%%" % (len(tx2), np.median(tx2), 100 * (tx2 < 250).mean()))
+    T["tx_pmt1"], T["tx_pmt2"] = tx1.astype(np.float32), tx2.astype(np.float32)
+    if a.rifai_tutti:                  # 2026-11-30: anche tx_sipm e tx_pmt dalle run di --parametri (altre soglie del DAQ)
+        solo_sipm = sopra[:, :3].any(axis=1) & ~sopra[:, 3:].any(axis=1)
+        ts_ = tx[solo_sipm, :3].min(axis=1); ts_ = ts_[np.isfinite(ts_)]
+        T["tx_sipm"], T["tx_pmt"] = ts_.astype(np.float32), tx_pmt.astype(np.float32)
+        print("tx_sipm: %d eventi, mediana %.1f ns; tx_pmt: mediana %.1f ns" % (len(T["tx_sipm"]), np.median(T["tx_sipm"]), np.median(tx_pmt)))
+    np.savez(os.path.join(a.uscita, "tempi_trigger.npz"), **T)
+    shutil.copy(os.path.join(a.parametri, "parametri.json"), a.uscita)
+
+
 def main():
     global PARAMETRI_DIR
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -1171,9 +1301,16 @@ def main():
     p.add_argument("--eventi-per-run", type=int, default=100000)
     p.add_argument("--prefisso", default=None, help="di serie MC_<cartella>_<luce>__54-0V_")
     p.add_argument("--inizio-unix", type=float, default=None)
+    p.add_argument("--tx-pmt-molteplicita", action="store_true",
+                   help="istante del trigger dei PMT dalla distribuzione dei soli eventi con lo stesso numero di PMT sopra "
+                        "soglia (un PMT / due PMT; tempi_trigger.npz con tx_pmt1, tx_pmt2 da tempi_pmt); di serie la "
+                        "distribuzione unica")
     p.add_argument("--scala-scint", type=float, default=None,
                    help="tiene ogni fotone di scintillazione delle fibre con questa probabilita' (resa = S volte quella "
                         "della produzione); serve /wc/output/photonOrigin nella produzione")
+    p.add_argument("--scala-acqua", type=float, default=None,
+                   help="tiene ogni fotoelettrone della luce Cherenkov nata nell'acqua (Origine 0) con questa probabilita' "
+                        "(2026-11-25: 0.23 dalla luce degli elettroni al testbeam); serve /wc/output/photonOrigin")
     p.add_argument("--tempi-scint", default=None,
                    help="ritira il ritardo di emissione della scintillazione delle fibre: pesi/tempi in ns, "
                         "es. 0.6,0.23,0.17/2.26,11.8,24.8")
@@ -1182,6 +1319,14 @@ def main():
                         "scala_luce; es. 1.59,1.73,2.10 (misure di LNF)")
     p.add_argument("--mappa", default=None,
                    help="mappa di luce dei pannelli al posto di mappa_luce.npz (stesso formato), es. quella con le bolle")
+    p.add_argument("--risposta-spe", default=None,
+                   help="JSON con la risposta al singolo PE dei PMT (chiave risposta_spe: per \"20\" e \"21\" mu, sigma, "
+                        "f_bassa, tau del modello M2) al posto del guadagno N(1, SPE_RES)")
+    p = sub.add_parser("tempi_pmt")
+    p.add_argument("uscita")
+    p.add_argument("--parametri", required=True, help="un'uscita di prepara (o una produzione): parametri.json e tempi_trigger.npz")
+    p.add_argument("--cartella-dati", required=True, help="dove stanno le run vere di parametri.json")
+    p.add_argument("--rifai-tutti", action="store_true", help="rifa' anche tx_sipm e tx_pmt (run con altre soglie del DAQ)")
     p = sub.add_parser("buio")
     p.add_argument("uscita")
     p.add_argument("--parametri", required=True, help="un'uscita di prepara: parametri.json e tempi_trigger.npz")
@@ -1194,11 +1339,15 @@ def main():
     p.add_argument("--eventi-per-run", type=int, default=100000)
     p.add_argument("--prefisso", default=None, help="di serie MC_buio_pmt__54-0V_")
     p.add_argument("--inizio-unix", type=float, default=None)
+    p.add_argument("--tx-pmt-molteplicita", action="store_true",
+                   help="istante del trigger dei PMT dalla distribuzione dei soli eventi con lo stesso numero di PMT sopra "
+                        "soglia (un PMT / due PMT; tempi_trigger.npz con tx_pmt1, tx_pmt2 da tempi_pmt); di serie la "
+                        "distribuzione unica")
     a = ap.parse_args()
     os.makedirs(a.uscita, exist_ok=True)
     PARAMETRI_DIR = a.uscita
     {"prepara": cmd_prepara, "pezzi": cmd_pezzi, "ritardi": cmd_ritardi, "run": cmd_run,
-     "campione": cmd_campione, "buio": cmd_buio}[a.cmd](a)
+     "campione": cmd_campione, "buio": cmd_buio, "tempi_pmt": cmd_tempi_pmt}[a.cmd](a)
 
 
 if __name__ == "__main__":

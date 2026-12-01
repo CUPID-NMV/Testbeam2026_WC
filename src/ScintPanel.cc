@@ -281,6 +281,27 @@ std::vector<G4ThreeVector> DiscretizePanel(const Path2D& path, const ZProfile& p
     return pts;
 }
 
+// Aggiunge un vertice dove la polilinea attraversa il piano x = xc (sulla
+// corda), cosi' un tratto finisce esattamente sul taglio fra il groove con la
+// colla e quello ad aria (prova delle bolle).
+std::vector<G4ThreeVector> SplitAtX(const std::vector<G4ThreeVector>& p, G4double xc) {
+    std::vector<G4ThreeVector> out = {p.front()};
+    for (size_t k = 0; k + 1 < p.size(); ++k) {
+        const G4ThreeVector& a = p[k];
+        const G4ThreeVector& b = p[k+1];
+        if ((a.x() - xc)*(b.x() - xc) < 0) {
+            G4ThreeVector q = a + (xc - a.x())/(b.x() - a.x())*(b - a);
+            q.setX(xc);
+            if ((q - a).mag() < 0.1*mm || (b - q).mag() < 0.1*mm)
+                G4Exception("SplitAtX", "PAN_BOLLE01", FatalException,
+                            "il taglio di /wc/panel/grooveAirX cade a meno di 0.1 mm da un vertice di una fibra: spostalo");
+            out.push_back(q);
+        }
+        out.push_back(b);
+    }
+    return out;
+}
+
 // Curva a S in aria: due archi uguali di raggio R nel piano che contiene -x e
 // lo spostamento laterale uscita->posto, da x=x0 (tangente -x) a x=x0-Lx
 // (tangente -x). R segue da Lx e dallo spostamento D: R = (Lx^2+D^2)/(4D).
@@ -533,6 +554,11 @@ void CheckFiberClearance(const std::map<G4String, std::vector<G4ThreeVector>>& f
 // ---------------------------------------------------------------------------
 const std::vector<G4double> kE = {2.00*eV, 2.30*eV, 2.50*eV, 2.70*eV, 2.90*eV, 3.10*eV, 3.30*eV, 3.50*eV};
 
+// Assorbimento del cladding FUORI dal pannello, dal bordo dello
+// scintillatore al SiPM (/wc/panel/cladAbsLengthOut, prova delle bolle del
+// 2026-11-13): lo imposta Build() prima di creare i materiali.
+G4double gCladAbsOut = 10.0*m;
+
 G4MaterialPropertiesTable* ConstMPT(G4double rindex, G4double absl) {
     auto* mpt = new G4MaterialPropertiesTable();
     mpt->AddProperty("RINDEX", kE, std::vector<G4double>(kE.size(), rindex));
@@ -643,6 +669,12 @@ G4Material* PanelMaterial(const G4String& name, G4bool optics) {
     } else if (name == "Pan_EJ500") {            // colla ottica EJ-500 (epoxy, n=1.57)
         mat = Plastic(name, 1.17*g/cm3, 21, 24, 4);           // epoxy (bisfenolo A)
         if (optics) mpt = ConstMPT(1.57, 5.0*m);
+    } else if (name == "Pan_FiberCladdingOut") { // cladding fuori dal pannello, con l'assorbimento di prova
+        mat = Plastic(name, 1.19*g/cm3, 5, 8, 2);
+        if (optics) mpt = ConstMPT(1.49, gCladAbsOut);
+    } else if (name == "Pan_GrooveAir") {        // aria nei groove al posto della colla (prova delle bolle)
+        mat = CopyOf(name, "G4_AIR", 1.205*mg/cm3);
+        if (optics) mpt = ConstMPT(1.0003, 100.0*m);
     } else if (name == "Pan_Acrylic") {          // cilindro del bundle (PMMA, n=1.49)
         mat = Plastic(name, 1.19*g/cm3, 5, 8, 2);
         if (optics) mpt = ConstMPT(1.49, 5.0*m);
@@ -680,10 +712,20 @@ ScintPanel& ScintPanel::Get() {
 }
 
 ScintPanel::ScintPanel()
-    : fOptics(false), fEnvelope(nullptr), fFiberCore(nullptr), fSiPM(nullptr), fOpBlack(nullptr), fMessenger(nullptr) {
+    : fOptics(false), fEnvelope(nullptr), fFiberCore(nullptr), fSiPM(nullptr), fOpBlack(nullptr), fMessenger(nullptr),
+      fGrooveAirX(-1000.0*mm), fCladAbsOut(10.0*m) {
     fMessenger = new G4GenericMessenger(this, "/wc/panel/", "pannelli di scintillatore del LNGS");
     fMessenger->DeclareProperty("optics", fOptics,
         "true: scintillazione, WLS e SiPM nei pannelli (lento); false: solo energia depositata. "
+        "Prima di /run/initialize.");
+    fMessenger->DeclarePropertyWithUnit("grooveAirX", "mm", fGrooveAirX,
+        "Prova delle bolle nella colla: nei groove aria invece di EJ-500 per x < questo valore (x del pannello, "
+        "SiPM a -x, bordo d'uscita delle fibre a -625 mm). Default -1000 mm: colla ovunque; >= 625 mm: groove "
+        "tutti a secco. Prima di /run/initialize.");
+    fMessenger->DeclarePropertyWithUnit("cladAbsLengthOut", "m", fCladAbsOut,
+        "Prova delle bolle: lunghezza d'assorbimento del cladding delle fibre dei pannelli FUORI dallo "
+        "scintillatore (dal bordo al SiPM). Default 10 m, come nel pannello. Corta (es. 0.0001 m) spegne la luce "
+        "guidata dal cladding prima del SiPM; la luce del nucleo non entra nel cladding e non cambia. "
         "Prima di /run/initialize.");
 }
 
@@ -710,10 +752,13 @@ G4int ScintPanel::PanelIndex(const G4VTouchable* t) const {
 // dell'involucro) e i materiali "Pan_".
 G4LogicalVolume* ScintPanel::Build() {
     G4NistManager* nist = G4NistManager::Instance();
+    gCladAbsOut = fCladAbsOut;
     G4Material* air      = nist->FindOrBuildMaterial("G4_AIR");   // l'aria del mondo, con il RINDEX del WC
     G4Material* ej200    = PanelMaterial("Pan_EJ200", fOptics);
     G4Material* coreMat  = PanelMaterial("Pan_FiberCore", fOptics);
     G4Material* cladMat  = PanelMaterial("Pan_FiberCladding", fOptics);
+    // fuori dallo scintillatore, solo se /wc/panel/cladAbsLengthOut non e' il default
+    G4Material* cladOutMat = std::abs(fCladAbsOut - 10.0*m) > 1e-9*m ? PanelMaterial("Pan_FiberCladdingOut", fOptics) : cladMat;
     G4Material* greaseMat = PanelMaterial("Pan_OpticalGrease", fOptics);
     G4Material* alMat    = nist->FindOrBuildMaterial("G4_Al");
     G4Material* steelMat = nist->FindOrBuildMaterial("G4_Fe");
@@ -797,11 +842,30 @@ G4LogicalVolume* ScintPanel::Build() {
     // Groove: unione di blocchi dritti e settori di anello (r 59-61mm) lungo i
     // percorsi delle fibre, dal fondo (z=20) alla faccia superiore (z=25).
     // Non e' scintillatore: la colla non entra nell'Edep del pannello.
+    // Prova delle bolle (/wc/panel/grooveAirX, 2026-11-13): aria invece della
+    // colla per x < fGrooveAirX. Groove tutti ad aria: cambia solo il
+    // materiale. In parte: due G4MultiUnion, colla (x >= taglio) e aria
+    // (x < taglio); i blocchi dritti lungo x che attraversano il taglio sono
+    // spezzati sul piano x = fGrooveAirX, e le fibre sullo stesso piano
+    // (SplitAtX). Un taglio che attraversa un arco non e' gestito (errore).
+    // Le pareti del groove restano lisce: con l'aria e' il caso peggiore
+    // (riflessione totale oltre ~39 gradi), quindi un limite superiore.
+    const G4bool airAll  = fGrooveAirX >= kScintX;
+    const G4bool airPart = !airAll && fGrooveAirX > kXEdge;
     auto* grooveSolid = new G4MultiUnion("Ej500_groove");
+    G4MultiUnion* grooveAirSolid = airPart ? new G4MultiUnion("Air_groove") : nullptr;
     {
         std::set<std::string> done;
         G4double hz = 0.5*(kScintZ - kGrooveBottom), zc = 0.5*(kScintZ + kGrooveBottom);
         G4int k = 0;
+        // blocco dritto da a a b (in pianta), nella parte giusta del taglio
+        auto addLine = [&](G4TwoVector a, G4TwoVector b) {
+            G4TwoVector d = b - a, mid = 0.5*(a + b);
+            auto* box = new G4Box("groove_line" + std::to_string(k++), 0.5*d.mag(), kGrooveHalfW, hz);
+            G4RotationMatrix r; r.rotateZ(std::atan2(d.y(), d.x()));
+            G4MultiUnion* u = (grooveAirSolid && mid.x() < fGrooveAirX) ? grooveAirSolid : grooveSolid;
+            u->AddNode(box, G4Transform3D(r, G4ThreeVector(mid.x(), mid.y(), zc)));
+        };
         for (const auto& f : layout.fibers) {
             for (const auto& p : f.path.Prims()) {
                 std::ostringstream key;
@@ -813,25 +877,61 @@ G4LogicalVolume* ScintPanel::Build() {
                 if (p.arc) {
                     auto* t = new G4Tubs("groove_arc" + std::to_string(k++), kBendR - kGrooveHalfW, kBendR + kGrooveHalfW, hz,
                                          std::min(p.a0, p.a1), std::abs(p.a1 - p.a0));
-                    grooveSolid->AddNode(t, G4Transform3D(G4RotationMatrix(), G4ThreeVector(p.c.x(), p.c.y(), zc)));
+                    G4MultiUnion* u = grooveSolid;
+                    if (grooveAirSolid) {
+                        // estensione in x del settore di anello (r 59-61)
+                        G4double xmin = 1e9, xmax = -1e9;
+                        for (G4int i = 0; i <= 720; ++i) {
+                            G4double ang = p.a0 + (p.a1 - p.a0)*i/720.0;
+                            for (G4double rr : {kBendR - kGrooveHalfW, kBendR + kGrooveHalfW}) {
+                                xmin = std::min(xmin, p.c.x() + rr*std::cos(ang));
+                                xmax = std::max(xmax, p.c.x() + rr*std::cos(ang));
+                            }
+                        }
+                        if (xmin < fGrooveAirX - 1e-6*mm && xmax > fGrooveAirX + 1e-6*mm)
+                            G4Exception("ScintPanel::Build", "PAN_BOLLE02", FatalException,
+                                        "il taglio di /wc/panel/grooveAirX attraversa un arco dei groove: scegline un altro");
+                        if (xmax <= fGrooveAirX + 1e-6*mm) u = grooveAirSolid;
+                    }
+                    u->AddNode(t, G4Transform3D(G4RotationMatrix(), G4ThreeVector(p.c.x(), p.c.y(), zc)));
                 } else {
-                    G4TwoVector d = p.p1 - p.p0, mid = 0.5*(p.p0 + p.p1);
-                    auto* b = new G4Box("groove_line" + std::to_string(k++), 0.5*d.mag(), kGrooveHalfW, hz);
-                    G4RotationMatrix r; r.rotateZ(std::atan2(d.y(), d.x()));
-                    grooveSolid->AddNode(b, G4Transform3D(r, G4ThreeVector(mid.x(), mid.y(), zc)));
+                    G4TwoVector a = p.p0, b = p.p1;
+                    G4bool straddle = grooveAirSolid && (a.x() - fGrooveAirX)*(b.x() - fGrooveAirX) < 0;
+                    if (!straddle) {
+                        addLine(a, b);
+                    } else {
+                        if (std::abs(a.y() - b.y()) > 1e-6*mm)
+                            G4Exception("ScintPanel::Build", "PAN_BOLLE03", FatalException,
+                                        "il taglio di /wc/panel/grooveAirX attraversa un groove non parallelo a x");
+                        G4TwoVector q(fGrooveAirX, a.y());
+                        addLine(a, q);
+                        addLine(q, b);
+                    }
                 }
             }
         }
         grooveSolid->Voxelize();
+        if (grooveAirSolid) grooveAirSolid->Voxelize();
     }
-    auto* lGroove = new G4LogicalVolume(grooveSolid, glueMat, "Ej500_groove");
+    G4Material* grooveAirMat = (airAll || airPart) ? PanelMaterial("Pan_GrooveAir", fOptics) : nullptr;
+    G4LogicalVolume* lGroove = new G4LogicalVolume(grooveSolid, airAll ? grooveAirMat : glueMat,
+                                                   airAll ? "Air_groove" : "Ej500_groove");   // tutti ad aria se airAll
+    G4LogicalVolume* lGrooveAir = airPart ? new G4LogicalVolume(grooveAirSolid, grooveAirMat, "Air_groove") : nullptr;
+    std::string grooveInfo = "colla EJ-500 ovunque";
+    if (airAll) grooveInfo = "tutti ad ARIA (prova delle bolle, /wc/panel/grooveAirX)";
+    if (airPart) grooveInfo = "ARIA per x < " + std::to_string(fGrooveAirX/mm) + " mm, colla oltre (prova delle bolle)";
+    G4cout << "[pannelli] groove: " << grooveInfo << "; assorbimento del cladding fuori dal pannello " << fCladAbsOut/m << " m" << G4endl;
     // Invisibile nella visualizzazione: per disegnare un G4MultiUnion Geant4
     // unisce i poligoni dei ~25 pezzi uno alla volta e, quando un'unione
     // fallisce ("too many edges"), riprova cambiando l'ordine dei pezzi:
     // con questo numero di pezzi la GUI resta bloccata. La navigazione delle
     // particelle non usa il poligono e non ne risente. Non renderlo visibile.
     lGroove->SetVisAttributes(G4VisAttributes::GetInvisible());
-    new G4PVPlacement(nullptr, G4ThreeVector(), lGroove, "pEj500_groove", lScint, false, 0, check);
+    new G4PVPlacement(nullptr, G4ThreeVector(), lGroove, airAll ? "pAir_groove" : "pEj500_groove", lScint, false, 0, check);
+    if (lGrooveAir) {
+        lGrooveAir->SetVisAttributes(G4VisAttributes::GetInvisible());
+        new G4PVPlacement(nullptr, G4ThreeVector(), lGrooveAir, "pAir_groove", lScint, false, 0, check);
+    }
 
     // --- Cilindro acrilico del bundle (BundleTop + gambo M10) con il foro
     //     riempito di EJ-500. Asse locale z = asse x del mondo.
@@ -859,21 +959,23 @@ G4LogicalVolume* ScintPanel::Build() {
         // Tutte sono centrate nell'origine senza rotazione tranne la colla del
         // bundle, il cui sistema locale si ottiene con l'inversa di (rotToX, bundlePos),
         // e l'aria dell'involucro, centrata in kEnvC.
-        enum Region { kGlueB = 0, kAir, kHdpe, kTyv, kGroove };
+        enum Region { kGlueB = 0, kAir, kHdpe, kTyv, kGroove, kGrooveAir };
         auto regionOf = [&](G4double x) {
             if (x < kXMouth) return kGlueB;
             if (x < kXWrap)  return kAir;
             if (x < kXTyvek) return kHdpe;
             if (x < kXEdge)  return kTyv;
+            if (lGrooveAir && x < fGrooveAirX) return kGrooveAir;
             return kGroove;
         };
-        G4LogicalVolume* motherOf[5] = {lBGlue, lEnv, lHdpe, lTyvek, lGroove};
+        G4LogicalVolume* motherOf[6] = {lBGlue, lEnv, lHdpe, lTyvek, lGroove, lGrooveAir};
         const G4RotationMatrix toLocal = rotToX.inverse();
 
         std::map<G4String, std::vector<G4ThreeVector>> allFibers;
         for (const auto& f : layout.fibers) {
             ZProfile prof(f.knots);
             std::vector<G4ThreeVector> panel = DiscretizePanel(f.path, prof);
+            if (lGrooveAir) panel = SplitAtX(panel, fGrooveAirX);
             std::vector<G4ThreeVector> extA = External(panel.front(), f.slotA, layout.psi0, f.dEndA);
             std::vector<G4ThreeVector> extB = External(panel.back(),  f.slotB, layout.psi0, f.dEndB);
             std::vector<G4ThreeVector> pts(extA.rbegin(), extA.rend());
@@ -899,7 +1001,7 @@ G4LogicalVolume* ScintPanel::Build() {
                     for (auto& q : sub) q -= kEnvC;
                 }
                 PlaceChain(sub, nLow, nHigh, motherOf[r], "Fib_" + f.name + "_P" + std::to_string(piece++),
-                           cladMat, coreMat, cladVis, coreVis, checkFibers);
+                           (r == kGroove || r == kGrooveAir) ? cladMat : cladOutMat, coreMat, cladVis, coreVis, checkFibers);
                 start = k + 1;
             }
         }
