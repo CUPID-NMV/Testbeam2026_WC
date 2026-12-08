@@ -1,0 +1,214 @@
+# =======================================================
+# SORGENTE: muoni cosmici al livello del mare (WC sui pannelli a LNF, 2026-12-03).
+# Generata da produzione_hallA/muoni_mare_macro.py: non modificarla a mano.
+#
+# Spettro: Reyna (hep-ph/0604145), intensita' verticale al livello del mare, p da
+#   0.2 a 1000 GeV/c (sotto 1 GeV/c estrapolata), energia cinetica media 4.74 GeV;
+#   integrale verticale 87.6 m^-2 s^-1 sr^-1 (70.1 sopra 1 GeV/c)
+# Angoli: I ~ cos^2(theta), sul piano dN/dtheta ~ cos^3 sin, bin di 1 grado fino a 65;
+#   theta medio 32.5 gradi; azimut uniforme; primo peso zero
+# Piano: z = 100 mm, x -1796.1..1393.1, y -1063.1..1092.1 mm, 6.873 m^2
+# Rate: 133.2 m^-2 s^-1 sul piano x area = 915.5 Hz (indicativo: quota e tetto di LNF)
+# Solo mu-. Da includere DOPO /run/initialize.
+# =======================================================
+/gps/particle mu-
+/gps/pos/type Plane
+/gps/pos/shape Rectangle
+/gps/pos/centre -201.50 14.50 100.0 mm
+/gps/pos/halfx 1594.59 mm
+/gps/pos/halfy 1077.59 mm
+/gps/ang/type user
+/gps/hist/type theta
+/gps/hist/point 0 0
+/gps/hist/point 0.017453 0.00015227
+/gps/hist/point 0.034907 0.000456346
+/gps/hist/point 0.052360 0.000759034
+/gps/hist/point 0.069813 0.00105941
+/gps/hist/point 0.087266 0.00135657
+/gps/hist/point 0.104720 0.00164962
+/gps/hist/point 0.122173 0.00193767
+/gps/hist/point 0.139626 0.00221986
+/gps/hist/point 0.157080 0.00249537
+/gps/hist/point 0.174533 0.00276338
+/gps/hist/point 0.191986 0.00302311
+/gps/hist/point 0.209440 0.00327383
+/gps/hist/point 0.226893 0.00351483
+/gps/hist/point 0.244346 0.00374545
+/gps/hist/point 0.261799 0.00396505
+/gps/hist/point 0.279253 0.00417306
+/gps/hist/point 0.296706 0.00436896
+/gps/hist/point 0.314159 0.00455224
+/gps/hist/point 0.331613 0.0047225
+/gps/hist/point 0.349066 0.00487934
+/gps/hist/point 0.366519 0.00502244
+/gps/hist/point 0.383972 0.00515153
+/gps/hist/point 0.401426 0.00526639
+/gps/hist/point 0.418879 0.00536687
+/gps/hist/point 0.436332 0.00545286
+/gps/hist/point 0.453786 0.00552432
+/gps/hist/point 0.471239 0.00558125
+/gps/hist/point 0.488692 0.00562372
+/gps/hist/point 0.506145 0.00565184
+/gps/hist/point 0.523599 0.00566581
+/gps/hist/point 0.541052 0.00566583
+/gps/hist/point 0.558505 0.00565219
+/gps/hist/point 0.575959 0.00562522
+/gps/hist/point 0.593412 0.00558529
+/gps/hist/point 0.610865 0.00553282
+/gps/hist/point 0.628319 0.00546828
+/gps/hist/point 0.645772 0.00539217
+/gps/hist/point 0.663225 0.00530504
+/gps/hist/point 0.680678 0.00520746
+/gps/hist/point 0.698132 0.00510004
+/gps/hist/point 0.715585 0.00498342
+/gps/hist/point 0.733038 0.00485826
+/gps/hist/point 0.750492 0.00472526
+/gps/hist/point 0.767945 0.00458512
+/gps/hist/point 0.785398 0.00443856
+/gps/hist/point 0.802851 0.00428631
+/gps/hist/point 0.820305 0.00412912
+/gps/hist/point 0.837758 0.00396773
+/gps/hist/point 0.855211 0.00380289
+/gps/hist/point 0.872665 0.00363535
+/gps/hist/point 0.890118 0.00346584
+/gps/hist/point 0.907571 0.00329509
+/gps/hist/point 0.925025 0.00312382
+/gps/hist/point 0.942478 0.00295273
+/gps/hist/point 0.959931 0.0027825
+/gps/hist/point 0.977384 0.00261379
+/gps/hist/point 0.994838 0.00244722
+/gps/hist/point 1.012291 0.0022834
+/gps/hist/point 1.029744 0.00212291
+/gps/hist/point 1.047198 0.00196628
+/gps/hist/point 1.064651 0.00181401
+/gps/hist/point 1.082104 0.00166656
+/gps/hist/point 1.099557 0.00152437
+/gps/hist/point 1.117011 0.00138781
+/gps/hist/point 1.134464 0.00125721
+/gps/hist/type phi
+/gps/hist/point 0 0
+/gps/hist/point 6.283185 1
+/gps/ene/type Arb
+/gps/hist/type arb
+/gps/hist/point 120.536 0.308029
+/gps/hist/point 133.642 0.34738
+/gps/hist/point 147.908 0.389204
+/gps/hist/point 163.414 0.433216
+/gps/hist/point 180.243 0.479054
+/gps/hist/point 198.487 0.526278
+/gps/hist/point 218.241 0.574378
+/gps/hist/point 239.608 0.622785
+/gps/hist/point 262.701 0.670878
+/gps/hist/point 287.637 0.717998
+/gps/hist/point 314.545 0.763472
+/gps/hist/point 343.563 0.806619
+/gps/hist/point 374.837 0.84678
+/gps/hist/point 408.527 0.883326
+/gps/hist/point 444.804 0.915684
+/gps/hist/point 483.852 0.943347
+/gps/hist/point 525.867 0.965891
+/gps/hist/point 571.063 0.982984
+/gps/hist/point 619.667 0.994395
+/gps/hist/point 671.925 1
+/gps/hist/point 728.101 0.999781
+/gps/hist/point 788.477 0.993824
+/gps/hist/point 853.359 0.982315
+/gps/hist/point 923.073 0.965532
+/gps/hist/point 997.972 0.943833
+/gps/hist/point 1078.43 0.917645
+/gps/hist/point 1164.86 0.887451
+/gps/hist/point 1257.69 0.853775
+/gps/hist/point 1357.39 0.817167
+/gps/hist/point 1464.46 0.77819
+/gps/hist/point 1579.45 0.737408
+/gps/hist/point 1702.93 0.69537
+/gps/hist/point 1835.52 0.652604
+/gps/hist/point 1977.9 0.609604
+/gps/hist/point 2130.78 0.566824
+/gps/hist/point 2294.93 0.524676
+/gps/hist/point 2471.18 0.483518
+/gps/hist/point 2660.41 0.443663
+/gps/hist/point 2863.58 0.405367
+/gps/hist/point 3081.72 0.368839
+/gps/hist/point 3315.93 0.334237
+/gps/hist/point 3567.37 0.301675
+/gps/hist/point 3837.33 0.271222
+/gps/hist/point 4127.16 0.242913
+/gps/hist/point 4438.32 0.216746
+/gps/hist/point 4772.38 0.19269
+/gps/hist/point 5131.03 0.170692
+/gps/hist/point 5516.07 0.150676
+/gps/hist/point 5929.44 0.132552
+/gps/hist/point 6373.23 0.116218
+/gps/hist/point 6849.67 0.101564
+/gps/hist/point 7361.16 0.0884749
+/gps/hist/point 7910.29 0.0768319
+/gps/hist/point 8499.81 0.0665178
+/gps/hist/point 9132.7 0.057417
+/gps/hist/point 9812.15 0.0494175
+/gps/hist/point 10541.6 0.042412
+/gps/hist/point 11324.7 0.0362989
+/gps/hist/point 12165.4 0.0309832
+/gps/hist/point 13067.9 0.0263763
+/gps/hist/point 14036.9 0.0223969
+/gps/hist/point 15077.1 0.0189703
+/gps/hist/point 16193.8 0.0160288
+/gps/hist/point 17392.7 0.0135113
+/gps/hist/point 18679.8 0.0113628
+/gps/hist/point 20061.5 0.00953448
+/gps/hist/point 21544.9 0.0079828
+/gps/hist/point 23137.4 0.00666939
+/gps/hist/point 24847 0.00556052
+/gps/hist/point 26682.4 0.00462664
+/gps/hist/point 28652.8 0.00384205
+/gps/hist/point 30768.1 0.00318443
+/gps/hist/point 33039.1 0.00263446
+/gps/hist/point 35477 0.00217555
+/gps/hist/point 38094.3 0.00179343
+/gps/hist/point 40904.1 0.00147591
+/gps/hist/point 43920.6 0.0012126
+/gps/hist/point 47159 0.00099467
+/gps/hist/point 50635.6 0.000814634
+/gps/hist/point 54367.9 0.000666177
+/gps/hist/point 58374.8 0.000543976
+/gps/hist/point 62676.4 0.00044356
+/gps/hist/point 67294.4 0.000361181
+/gps/hist/point 72252 0.000293709
+/gps/hist/point 77574.4 0.000238532
+/gps/hist/point 83288.2 0.000193477
+/gps/hist/point 89422.3 0.000156742
+/gps/hist/point 96007.6 0.000126831
+/gps/hist/point 103077 0.000102511
+/gps/hist/point 110667 8.27631e-05
+/gps/hist/point 118815 6.67476e-05
+/gps/hist/point 127562 5.37754e-05
+/gps/hist/point 136953 4.32807e-05
+/gps/hist/point 147035 3.48003e-05
+/gps/hist/point 157858 2.79551e-05
+/gps/hist/point 169477 2.24358e-05
+/gps/hist/point 181951 1.79903e-05
+/gps/hist/point 195342 1.44132e-05
+/gps/hist/point 209719 1.15378e-05
+/gps/hist/point 225152 9.22856e-06
+/gps/hist/point 241721 7.37574e-06
+/gps/hist/point 259509 5.89044e-06
+/gps/hist/point 278606 4.70078e-06
+/gps/hist/point 299107 3.74871e-06
+/gps/hist/point 321115 2.98738e-06
+/gps/hist/point 344743 2.37906e-06
+/gps/hist/point 370109 1.89337e-06
+/gps/hist/point 397340 1.50587e-06
+/gps/hist/point 426575 1.19692e-06
+/gps/hist/point 457960 9.50782e-07
+/gps/hist/point 491654 7.54808e-07
+/gps/hist/point 527825 5.98878e-07
+/gps/hist/point 566658 4.74889e-07
+/gps/hist/point 608347 3.76359e-07
+/gps/hist/point 653102 2.98107e-07
+/gps/hist/point 701150 2.35998e-07
+/gps/hist/point 752731 1.86728e-07
+/gps/hist/point 808107 1.47667e-07
+/gps/hist/point 867556 1.16716e-07
+/gps/hist/point 931378 9.2204e-08
+/gps/hist/point 999894 7.28026e-08
+/gps/hist/inter Lin

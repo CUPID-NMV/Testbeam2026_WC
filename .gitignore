@@ -21,6 +21,9 @@
 build/
 build-arm64/
 build-arm64.*.log
+# build di prova del ramo pannelli (build-arm64-lastra, -catena, -bolle, ...)
+build-arm64-*/
+build-arm64-*.log
 *.o
 *.obj
 

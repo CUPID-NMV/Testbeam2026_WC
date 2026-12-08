@@ -32,8 +32,10 @@
 #include <cmath>
 #include <vector>
 
-SingleModuleDetector::SingleModuleDetector(G4bool pannelli)
-: G4VUserDetectorConstruction(), fPannelli(pannelli), fRiflettore("teflon"), fRaccordo(false), fScalaR(1.0), fScalaAbsAcqua(1.0), fAssClad(0.0), fMessenger(nullptr) {
+SingleModuleDetector::SingleModuleDetector(G4bool pannelli, G4bool estremita)
+: G4VUserDetectorConstruction(), fPannelli(pannelli), fEstremita(estremita), fRiflettore("teflon"), fRaccordo(false), fScalaR(1.0), fScalaAbsAcqua(1.0), fAssClad(0.0), fMessenger(nullptr),
+  fSpessore(2.0), fAltRastr(50.0), fAssPicco(0.45), fRastrWLS(true), fPosizione("foro"),
+  fRiflettente(false), fRiflBordi(0.90), fMateriale("acrilico"), fRaggioCurva(40.0), fStrisce(0.0), fScintLastra(0.0), fRaggioFettine(0.0), fLargFettina(18.0), fGuida("rastrematura"), fMessLastra(nullptr) {
   fMessenger = new G4GenericMessenger(this, "/wc/ottica/", "ottica del prototipo (prima di /run/initialize)");
   fMessenger->DeclareProperty("riflettore", fRiflettore,
       "rivestimento interno del serbatoio: teflon (lambertiano, R 0.97, come prima) o mylar_al (alluminio speculare verso l'acqua)");
@@ -45,9 +47,60 @@ SingleModuleDetector::SingleModuleDetector(G4bool pannelli)
   // 2026-11-26: prova sui modi di cladding (luce intrappolata fra cladding e acqua/aria, che nel MC arriva tutta al PMT)
   fMessenger->DeclareProperty("assorbimentoCladding", fAssClad,
       "lunghezza d'assorbimento del cladding delle fibre in mm (di serie 0 = 10 m come prima); per esempio 50");
+  if (fEstremita) {
+    // 2026-12-04: lastre WLS alle estremita' (geometria single_estremita, SingleModuleDetectorEstremita.cc)
+    fMessLastra = new G4GenericMessenger(this, "/wc/lastra/", "lastre di acrilico WLS alle estremita' (prima di /run/initialize)");
+    fMessLastra->DeclareProperty("spessore", fSpessore, "spessore delle lastre in mm (di serie 2; 1, 2, 3, 5 nel piano)");
+    fMessLastra->DeclareProperty("altezzaRastrematura", fAltRastr,
+        "altezza in mm della rastrematura (o delle fettine) sotto il pelo dell'acqua (di serie 50); 0 = la massima: con "
+        "posizione fondo le fettine partono subito dopo la curva della lastra, senza tratto verticale");
+    fMessLastra->DeclareProperty("assorbimentoPicco", fAssPicco,
+        "lunghezza d'assorbimento del WLS (bis-MSB) al picco di 350 nm, in mm (di serie 0.45: 50 mg/L come le piastre di Super-K)");
+    fMessLastra->DeclareProperty("rastrematuraWLS", fRastrWLS,
+        "true (di serie): rastrematura dello stesso acrilico WLS della lastra; false: PMMA normale come la bacchetta");
+    // 2026-12-04 sera, utente: "Non facciamogli fare la curva tra la parte rettangolare e la rastrematura. Allinea la
+    // parte rettangolare al centro del foro."
+    fMessLastra->DeclareProperty("posizione", fPosizione,
+        "foro (di serie): lastra centrata sull'asse del foro del PMT (X = +-440 mm), rastrematura dritta; "
+        "parete: lastra a 1 mm dalla parete corta, rastrematura che piega di ~4 cm verso il foro (prove prova/prova2); "
+        "fondo: lastra orizzontale sul fondo che alle estremita' curva in su in un tratto verticale sull'asse del foro, "
+        "poi la rastrematura (opzione F, 4/12 sera)");
+    fMessLastra->DeclareProperty("raggioCurva", fRaggioCurva,
+        "posizione fondo: raggio interno della curva di 90 gradi fra lastra orizzontale e tratto verticale, mm (di serie 40)");
+    // 2026-12-04 sera, utente: "Guida di luce tagliata a fettine per entrare nella finestra del fotocatodo"
+    fMessLastra->DeclareProperty("strisce", fStrisce,
+        "guida a fettine: larghezza in mm del bordo alto coperta dalle strisce (N x w; per l'H13543 18x18 mm: min(358, 324/"
+        "spessore)). Le strisce non si costruiscono: una fascia sul bordo alto fa da fotocatodo, il resto e' a specchio. "
+        "0 (di serie) = rastrematura, bacchetta e PMT");
+    // 2026-12-05, utente: "Accendi la scintillazione e poi la riscaliamo di 100 volte"
+    fMessLastra->DeclareProperty("scintillazione", fScintLastra,
+        "scintillazione della lastra di PVT e delle fettine, fotoni/MeV (di serie 0 = spenta); i fotoni hanno Origine 5 "
+        "e il ritardo d'emissione, per riscalarli in analisi (EJ-286: soppressa > 100 volte rispetto a un PVT normale)");
+    fMessLastra->DeclareProperty("raggioFettine", fRaggioFettine,
+        "raggio delle curve di piatto delle fettine in mm (di serie 0 = max(10 mm, 3 spessori)); con piu' altezza "
+        "(/wc/lastra/altezzaRastrematura 0 e una curva della lastra piu' stretta) si possono usare raggi piu' grandi");
+    fMessLastra->DeclareProperty("larghezzaFettina", fLargFettina,
+        "larghezza delle fettine in mm (di serie 18: una colonna; 9: due colonne affiancate nel quadrato 18 x 18, il doppio "
+        "delle fettine, torsione e curve piu' dolci; 4/12 sera)");
+    // 2026-12-04 sera, utente: "si fai il MC corretto" (le fettine costruite)
+    fMessLastra->DeclareProperty("guida", fGuida,
+        "rastrematura (di serie): sul cilindro da 8 mm, H10721; fascia: fascia-fotocatodo ideale larga /wc/lastra/strisce; "
+        "fettine: N = 18/spessore fettine da 18 mm equidistanziate sul bordo, ruotate di 90 gradi e curvate di piatto "
+        "(a caramella) fino a stare una accanto all'altra in 18 x 18 mm sotto un PMT H13543 allo stesso posto sul "
+        "coperchio (foro quadrato da 19 mm), nell'altezza della rastrematura");
+    // 2026-12-04 sera, utente: "mettiamo il riflettente su bordi e rastrematura"
+    fMessLastra->DeclareProperty("riflettente", fRiflettente,
+        "true: bordi della lastra (fondo e fianchi) e fianchi della rastrematura avvolti in uno specchio con un velo "
+        "d'aria (riflessione totale dove c'e', se no lo specchio; dall'acqua specchio opaco). Di serie false");
+    fMessLastra->DeclareProperty("riflettivita", fRiflBordi, "riflettivita' dello specchio di bordi e rastrematura (di serie 0.90)");
+    // 2026-12-04 sera: i WLS di Luxium (utente: "si credo sara' la prossima cosa che testiamo")
+    fMessLastra->DeclareProperty("materiale", fMateriale,
+        "materiale WLS della lastra: acrilico (bis-MSB, di serie), bc480 o bc484 (PVT di Luxium, n 1.58/1.59; "
+        "spettri del datasheet, del BC-480 supposti), ej286 (PVT di Eljen, n 1.58). Senza scintillazione");
+  }
 }
 
-SingleModuleDetector::~SingleModuleDetector() { delete fMessenger; }
+SingleModuleDetector::~SingleModuleDetector() { delete fMessenger; delete fMessLastra; }
 
 G4VPhysicalVolume* SingleModuleDetector::Construct() {
   G4NistManager* nist = G4NistManager::Instance();
@@ -201,8 +254,12 @@ G4VPhysicalVolume* SingleModuleDetector::Construct() {
   // --- TANK CON FORI PMT ---
   // =======================================================
   G4VSolid* solidTank = new G4Box("BaseTankBox", tankX, tankY, tankZ);
-  // col raccordo il foro nel coperchio e' quello del tubo di PMMA (diametro esterno 10 mm)
-  G4Tubs* subHole = new G4Tubs("SubHole", 0, (fRaccordo ? 5.0 : 3.8)*mm, 5.0*mm, 0, 360*deg);
+  // col raccordo il foro nel coperchio e' quello del tubo di PMMA (diametro esterno 10 mm); in single_estremita lo
+  // stesso foro, con dentro la bacchetta di PMMA da 8 mm
+  // con le fettine (PMT H13543, 18 x 18 mm) il foro e' quadrato, 19 x 19 mm
+  G4VSolid* subHole = (fEstremita && fGuida == "fettine")
+      ? static_cast<G4VSolid*>(new G4Box("SubHole", 9.5*mm, 9.5*mm, 5.0*mm))
+      : static_cast<G4VSolid*>(new G4Tubs("SubHole", 0, (fRaccordo || fEstremita ? 5.0 : 3.8)*mm, 5.0*mm, 0, 360*deg));
   G4ThreeVector holePosR( X_PMT, 0, 55.0*mm);
   G4ThreeVector holePosL(-X_PMT, 0, 55.0*mm);
   solidTank = new G4SubtractionSolid("Tank_Hole_R", solidTank, subHole, nullptr, holePosR);
@@ -224,208 +281,213 @@ G4VPhysicalVolume* SingleModuleDetector::Construct() {
 
   new G4LogicalBorderSurface("TeflonBorder", physWater, physTank, rivestimento);
 
-  // =======================================================
-  // --- STRUMENTI PER LE FIBRE ---
-  // =======================================================
-  G4double cladR = 0.5*mm, coreR = 0.47*mm, pitch = 1.05*mm;
+  if (fEstremita) {
+    // single_estremita: niente fibre ne' pettini; lastre, rastremature, bacchette e PMT (H10721, r 4 mm)
+    CostruisciEstremita(logicWorld, logicWater, physWater, glass, X_PMT, Z_PMT_center, waterX, waterY, waterZ);
+  } else {
+    // =======================================================
+    // --- STRUMENTI PER LE FIBRE ---
+    // =======================================================
+    G4double cladR = 0.5*mm, coreR = 0.47*mm, pitch = 1.05*mm;
 
-  auto makeStraight = [&](G4double len, G4String name) -> G4LogicalVolume* {
-      if (len <= 0) return nullptr;
-      G4Tubs* sClad = new G4Tubs(name+"_Clad", 0, cladR, len/2.0, 0, 360*deg);
-      G4Tubs* sCore = new G4Tubs(name+"_Core", 0, coreR, len/2.0, 0, 360*deg);
-      G4LogicalVolume* lClad = new G4LogicalVolume(sClad, cladMat, name+"_CladLog");
-      G4LogicalVolume* lCore = new G4LogicalVolume(sCore, coreMat, name+"_CoreLog");
-      new G4PVPlacement(0, G4ThreeVector(), lCore, "core", lClad, false, 0, false);
-      lCore->SetVisAttributes(G4VisAttributes::GetInvisible());
-      return lClad;
-  };
+    auto makeStraight = [&](G4double len, G4String name) -> G4LogicalVolume* {
+        if (len <= 0) return nullptr;
+        G4Tubs* sClad = new G4Tubs(name+"_Clad", 0, cladR, len/2.0, 0, 360*deg);
+        G4Tubs* sCore = new G4Tubs(name+"_Core", 0, coreR, len/2.0, 0, 360*deg);
+        G4LogicalVolume* lClad = new G4LogicalVolume(sClad, cladMat, name+"_CladLog");
+        G4LogicalVolume* lCore = new G4LogicalVolume(sCore, coreMat, name+"_CoreLog");
+        new G4PVPlacement(0, G4ThreeVector(), lCore, "core", lClad, false, 0, false);
+        lCore->SetVisAttributes(G4VisAttributes::GetInvisible());
+        return lClad;
+    };
 
-  G4VisAttributes* bundleVis = new G4VisAttributes(G4Colour(1.0, 0.0, 0.0, 1.0));
-  bundleVis->SetForceSolid(true);
+    G4VisAttributes* bundleVis = new G4VisAttributes(G4Colour(1.0, 0.0, 0.0, 1.0));
+    bundleVis->SetForceSolid(true);
 
-  auto placeTubeBetween = [&](G4LogicalVolume* mother,
-                              const G4ThreeVector& P1, const G4ThreeVector& P2,
-                              const G4String& name, int copyId) {
-      G4ThreeVector delta = P2 - P1;
-      G4double L = delta.mag();
-      if (L < 1e-6) return;
-      G4ThreeVector dir = delta.unit();
-      G4ThreeVector zaxis(0, 0, 1);
-      G4ThreeVector axis = zaxis.cross(dir);
-      G4RotationMatrix rot;
-      if (axis.mag() > 1e-9) {
-          G4double dot = std::max(-1.0, std::min(1.0, zaxis.dot(dir)));
-          rot.rotate(std::acos(dot), axis.unit());
-      }
-      G4ThreeVector center = 0.5 * (P1 + P2);
-      G4LogicalVolume* lTube = makeStraight(L, name);
-      if (!lTube) return;
-      lTube->SetVisAttributes(bundleVis);
-      G4Transform3D trR(rot, center);
-      new G4PVPlacement(trR, lTube, name+"_R", mother, false, copyId, false);
-      G4Transform3D trMirrorL = G4RotateZ3D(180*deg);
-      new G4PVPlacement(trMirrorL * trR, lTube, name+"_L", mother, false, copyId, false);
-  };
+    auto placeTubeBetween = [&](G4LogicalVolume* mother,
+                                const G4ThreeVector& P1, const G4ThreeVector& P2,
+                                const G4String& name, int copyId) {
+        G4ThreeVector delta = P2 - P1;
+        G4double L = delta.mag();
+        if (L < 1e-6) return;
+        G4ThreeVector dir = delta.unit();
+        G4ThreeVector zaxis(0, 0, 1);
+        G4ThreeVector axis = zaxis.cross(dir);
+        G4RotationMatrix rot;
+        if (axis.mag() > 1e-9) {
+            G4double dot = std::max(-1.0, std::min(1.0, zaxis.dot(dir)));
+            rot.rotate(std::acos(dot), axis.unit());
+        }
+        G4ThreeVector center = 0.5 * (P1 + P2);
+        G4LogicalVolume* lTube = makeStraight(L, name);
+        if (!lTube) return;
+        lTube->SetVisAttributes(bundleVis);
+        G4Transform3D trR(rot, center);
+        new G4PVPlacement(trR, lTube, name+"_R", mother, false, copyId, false);
+        G4Transform3D trMirrorL = G4RotateZ3D(180*deg);
+        new G4PVPlacement(trMirrorL * trR, lTube, name+"_L", mother, false, copyId, false);
+    };
 
-  // =======================================================
-  // --- PATTERN ESAGONALE 37 FIBRE ---
-  // =======================================================
-  std::vector<G4ThreeVector> hexPos37(37);
-  int hIdx = 0;
-  hexPos37[hIdx++] = G4ThreeVector(0, 0, 0);
-  for (int i = 0; i < 6;  i++) hexPos37[hIdx++] = G4ThreeVector(pitch*std::cos(i*60*deg),  pitch*std::sin(i*60*deg),  0);
-  for (int i = 0; i < 12; i++) hexPos37[hIdx++] = G4ThreeVector(2*pitch*std::cos(i*30*deg), 2*pitch*std::sin(i*30*deg), 0);
-  for (int i = 0; i < 18; i++) hexPos37[hIdx++] = G4ThreeVector(3*pitch*std::cos(i*20*deg), 3*pitch*std::sin(i*20*deg), 0);
+    // =======================================================
+    // --- PATTERN ESAGONALE 37 FIBRE ---
+    // =======================================================
+    std::vector<G4ThreeVector> hexPos37(37);
+    int hIdx = 0;
+    hexPos37[hIdx++] = G4ThreeVector(0, 0, 0);
+    for (int i = 0; i < 6;  i++) hexPos37[hIdx++] = G4ThreeVector(pitch*std::cos(i*60*deg),  pitch*std::sin(i*60*deg),  0);
+    for (int i = 0; i < 12; i++) hexPos37[hIdx++] = G4ThreeVector(2*pitch*std::cos(i*30*deg), 2*pitch*std::sin(i*30*deg), 0);
+    for (int i = 0; i < 18; i++) hexPos37[hIdx++] = G4ThreeVector(3*pitch*std::cos(i*20*deg), 3*pitch*std::sin(i*20*deg), 0);
 
-  G4LogicalVolume* lSt1      = makeStraight(x_pettine_exit, "F_St1");
-  G4LogicalVolume* lDrittino = makeStraight(x_drittino,     "F_Drittino");
-  G4LogicalVolume* lBunWater = makeStraight(bundle_in_water_len, "F_BunWater");
-  G4LogicalVolume* lBunHDPE  = makeStraight(bundle_in_hdpe_len,  "F_BunHDPE");
-  if (lSt1)      lSt1->SetVisAttributes(bundleVis);
-  if (lDrittino) lDrittino->SetVisAttributes(bundleVis);
-  if (lBunWater) lBunWater->SetVisAttributes(bundleVis);
-  if (lBunHDPE)  lBunHDPE->SetVisAttributes(bundleVis);
+    G4LogicalVolume* lSt1      = makeStraight(x_pettine_exit, "F_St1");
+    G4LogicalVolume* lDrittino = makeStraight(x_drittino,     "F_Drittino");
+    G4LogicalVolume* lBunWater = makeStraight(bundle_in_water_len, "F_BunWater");
+    G4LogicalVolume* lBunHDPE  = makeStraight(bundle_in_hdpe_len,  "F_BunHDPE");
+    if (lSt1)      lSt1->SetVisAttributes(bundleVis);
+    if (lDrittino) lDrittino->SetVisAttributes(bundleVis);
+    if (lBunWater) lBunWater->SetVisAttributes(bundleVis);
+    if (lBunHDPE)  lBunHDPE->SetVisAttributes(bundleVis);
 
-  // =======================================================
-  // --- SUPPORTO MECCANICO (PETTINE) ---
-  // =======================================================
-  G4Box* sSupportBase = new G4Box("SupportBase", pettine_semiX, 180.0*mm, 12.5*mm);
-  G4VSolid* sSupport = sSupportBase;
-  G4Tubs* sHole = new G4Tubs("FiberHole", 0.0, 0.6*mm, 6.0*mm, 0, 360*deg);
-  G4RotationMatrix* rotHole = new G4RotationMatrix();
-  rotHole->rotateY(90*deg);
+    // =======================================================
+    // --- SUPPORTO MECCANICO (PETTINE) ---
+    // =======================================================
+    G4Box* sSupportBase = new G4Box("SupportBase", pettine_semiX, 180.0*mm, 12.5*mm);
+    G4VSolid* sSupport = sSupportBase;
+    G4Tubs* sHole = new G4Tubs("FiberHole", 0.0, 0.6*mm, 6.0*mm, 0, 360*deg);
+    G4RotationMatrix* rotHole = new G4RotationMatrix();
+    rotHole->rotateY(90*deg);
 
-  std::vector<int> fiberRank(37);
-  for (int i = 0; i < 37; i++) fiberRank[i] = i;
-  std::sort(fiberRank.begin(), fiberRank.end(), [&](int a, int b){
-      if (std::abs(hexPos37[a].y() - hexPos37[b].y()) > 1e-3) return hexPos37[a].y() > hexPos37[b].y();
-      return hexPos37[a].x() > hexPos37[b].x();
-  });
-  std::vector<int> combPosForFiber(37);
-  for (int i = 0; i < 37; i++) combPosForFiber[fiberRank[i]] = i;
+    std::vector<int> fiberRank(37);
+    for (int i = 0; i < 37; i++) fiberRank[i] = i;
+    std::sort(fiberRank.begin(), fiberRank.end(), [&](int a, int b){
+        if (std::abs(hexPos37[a].y() - hexPos37[b].y()) > 1e-3) return hexPos37[a].y() > hexPos37[b].y();
+        return hexPos37[a].x() > hexPos37[b].x();
+    });
+    std::vector<int> combPosForFiber(37);
+    for (int i = 0; i < 37; i++) combPosForFiber[fiberRank[i]] = i;
 
-  for (int i = 0; i < 37; i++) {
-      G4double holeY = (18.0 - i) * 8.0 * mm;
-      sSupport = new G4SubtractionSolid("Support_Hole_"+std::to_string(i), sSupport, sHole, rotHole, G4ThreeVector(0, holeY, 0));
-  }
+    for (int i = 0; i < 37; i++) {
+        G4double holeY = (18.0 - i) * 8.0 * mm;
+        sSupport = new G4SubtractionSolid("Support_Hole_"+std::to_string(i), sSupport, sHole, rotHole, G4ThreeVector(0, holeY, 0));
+    }
 
-  G4LogicalVolume* lSupport = new G4LogicalVolume(sSupport, hdpe, "SupportLogic");
-  new G4LogicalSkinSurface("SupportHDPESkin", lSupport, hdpeSurface);
-  G4VisAttributes* suppVis = new G4VisAttributes(G4Colour(0.4, 0.4, 0.4, 1.0));
-  suppVis->SetForceSolid(true);
-  lSupport->SetVisAttributes(suppVis);
-  new G4PVPlacement(0, G4ThreeVector( x_st1, 0, 0), lSupport, "PhysSupport_R", logicWater, false, 0, false);
-  new G4PVPlacement(0, G4ThreeVector(-x_st1, 0, 0), lSupport, "PhysSupport_L", logicWater, false, 1, false);
+    G4LogicalVolume* lSupport = new G4LogicalVolume(sSupport, hdpe, "SupportLogic");
+    new G4LogicalSkinSurface("SupportHDPESkin", lSupport, hdpeSurface);
+    G4VisAttributes* suppVis = new G4VisAttributes(G4Colour(0.4, 0.4, 0.4, 1.0));
+    suppVis->SetForceSolid(true);
+    lSupport->SetVisAttributes(suppVis);
+    new G4PVPlacement(0, G4ThreeVector( x_st1, 0, 0), lSupport, "PhysSupport_R", logicWater, false, 0, false);
+    new G4PVPlacement(0, G4ThreeVector(-x_st1, 0, 0), lSupport, "PhysSupport_L", logicWater, false, 1, false);
 
-  // =======================================================
-  // --- ASSEMBLAGGIO FIBRE ---
-  // =======================================================
-  G4Transform3D trMirrorL = G4RotateZ3D(180*deg);
+    // =======================================================
+    // --- ASSEMBLAGGIO FIBRE ---
+    // =======================================================
+    G4Transform3D trMirrorL = G4RotateZ3D(180*deg);
 
-  for (int f = 0; f < 37; f++) {
-      G4double y_comb       = (18.0 - combPosForFiber[f]) * 8.0 * mm;
-      G4double x_bun_offset = hexPos37[f].x();
-      G4double y_bun        = hexPos37[f].y();
+    for (int f = 0; f < 37; f++) {
+        G4double y_comb       = (18.0 - combPosForFiber[f]) * 8.0 * mm;
+        G4double x_bun_offset = hexPos37[f].x();
+        G4double y_bun        = hexPos37[f].y();
 
-      // 1. Tratto pettine dritto
-      if (lSt1) {
-          G4Transform3D trSt1 = G4Translate3D(x_pettine_exit/2.0, y_comb, 0) * G4RotateY3D(90*deg);
-          new G4PVPlacement(trSt1,            lSt1, "P_St1_R", logicWater, false, f, false);
-          new G4PVPlacement(trMirrorL * trSt1, lSt1, "P_St1_L", logicWater, false, f, false);
-      }
+        // 1. Tratto pettine dritto
+        if (lSt1) {
+            G4Transform3D trSt1 = G4Translate3D(x_pettine_exit/2.0, y_comb, 0) * G4RotateY3D(90*deg);
+            new G4PVPlacement(trSt1,            lSt1, "P_St1_R", logicWater, false, f, false);
+            new G4PVPlacement(trMirrorL * trSt1, lSt1, "P_St1_L", logicWater, false, f, false);
+        }
 
-      // 2. Tratto drittino
-      if (lDrittino) {
-          G4Transform3D trDrt = G4Translate3D(x_pettine_exit + x_drittino/2.0, y_comb, 0) * G4RotateY3D(90*deg);
-          new G4PVPlacement(trDrt,             lDrittino, "P_Drt_R", logicWater, false, f, false);
-          new G4PVPlacement(trMirrorL * trDrt, lDrittino, "P_Drt_L", logicWater, false, f, false);
-      }
+        // 2. Tratto drittino
+        if (lDrittino) {
+            G4Transform3D trDrt = G4Translate3D(x_pettine_exit + x_drittino/2.0, y_comb, 0) * G4RotateY3D(90*deg);
+            new G4PVPlacement(trDrt,             lDrittino, "P_Drt_R", logicWater, false, f, false);
+            new G4PVPlacement(trMirrorL * trDrt, lDrittino, "P_Drt_L", logicWater, false, f, false);
+        }
 
-      // 3. Curva Bezier 3D
-      auto gamma = [&](G4double t) -> G4ThreeVector {
-          G4double X = x_curve_start + bezier_dX * (2*t - t*t) + x_bun_offset * (3*t*t - 2*t*t*t);
-          G4double Y = y_comb + (y_bun - y_comb) * (3*t*t - 2*t*t*t);
-          G4double Z = z_inizio_bundle * t * t;
-          return G4ThreeVector(X, Y, Z);
-      };
+        // 3. Curva Bezier 3D
+        auto gamma = [&](G4double t) -> G4ThreeVector {
+            G4double X = x_curve_start + bezier_dX * (2*t - t*t) + x_bun_offset * (3*t*t - 2*t*t*t);
+            G4double Y = y_comb + (y_bun - y_comb) * (3*t*t - 2*t*t*t);
+            G4double Z = z_inizio_bundle * t * t;
+            return G4ThreeVector(X, Y, Z);
+        };
 
-      for (int k = 0; k < N_BEZIER_SEG; k++) {
-          G4ThreeVector Pa = gamma((G4double)k / N_BEZIER_SEG);
-          G4ThreeVector Pb = gamma((G4double)(k+1) / N_BEZIER_SEG);
-          G4String segName = "F_Bz_" + std::to_string(f) + "_" + std::to_string(k);
-          placeTubeBetween(logicWater, Pa, Pb, segName, f);
-      }
+        for (int k = 0; k < N_BEZIER_SEG; k++) {
+            G4ThreeVector Pa = gamma((G4double)k / N_BEZIER_SEG);
+            G4ThreeVector Pb = gamma((G4double)(k+1) / N_BEZIER_SEG);
+            G4String segName = "F_Bz_" + std::to_string(f) + "_" + std::to_string(k);
+            placeTubeBetween(logicWater, Pa, Pb, segName, f);
+        }
 
-      // 4. Bundle verticale in acqua
-      if (lBunWater) {
-          G4double zCW = 0.5 * (z_inizio_bundle + waterZ);
-          G4Transform3D trBW = G4Translate3D(X_PMT + x_bun_offset, y_bun, zCW);
-          new G4PVPlacement(trBW,             lBunWater, "P_BunW_R", logicWater, false, f, false);
-          new G4PVPlacement(trMirrorL * trBW, lBunWater, "P_BunW_L", logicWater, false, f, false);
-      }
+        // 4. Bundle verticale in acqua
+        if (lBunWater) {
+            G4double zCW = 0.5 * (z_inizio_bundle + waterZ);
+            G4Transform3D trBW = G4Translate3D(X_PMT + x_bun_offset, y_bun, zCW);
+            new G4PVPlacement(trBW,             lBunWater, "P_BunW_R", logicWater, false, f, false);
+            new G4PVPlacement(trMirrorL * trBW, lBunWater, "P_BunW_L", logicWater, false, f, false);
+        }
 
-      // 5. Bundle verticale in HDPE (dentro il foro, nel World); col raccordo il fascio sta nel tubo di PMMA (sotto)
-      if (lBunHDPE && !fRaccordo) {
-          G4double zCH = waterZ + bundle_in_hdpe_len/2.0;
-          G4Transform3D trBH = G4Translate3D(X_PMT + x_bun_offset, y_bun, zCH);
-          new G4PVPlacement(trBH,             lBunHDPE, "P_BunH_R", logicWorld, false, f, false);
-          new G4PVPlacement(trMirrorL * trBH, lBunHDPE, "P_BunH_L", logicWorld, false, f, false);
-      }
-  }
+        // 5. Bundle verticale in HDPE (dentro il foro, nel World); col raccordo il fascio sta nel tubo di PMMA (sotto)
+        if (lBunHDPE && !fRaccordo) {
+            G4double zCH = waterZ + bundle_in_hdpe_len/2.0;
+            G4Transform3D trBH = G4Translate3D(X_PMT + x_bun_offset, y_bun, zCH);
+            new G4PVPlacement(trBH,             lBunHDPE, "P_BunH_R", logicWorld, false, f, false);
+            new G4PVPlacement(trMirrorL * trBH, lBunHDPE, "P_BunH_L", logicWorld, false, f, false);
+        }
+    }
 
-  // =======================================================
-  // --- PMT ---
-  // =======================================================
-  G4VisAttributes* pmtVis = new G4VisAttributes(G4Colour(0.0, 0.0, 1.0, 0.8));
-  pmtVis->SetForceSolid(true);
-  G4VSolid* sPMT = new G4Tubs("SolidPMT", 0, 3.8*mm, 0.5*mm, 0, 360*deg);
-  G4LogicalVolume* lPMT_R = new G4LogicalVolume(sPMT, glass, "LogicPMT_R");
-  G4LogicalVolume* lPMT_L = new G4LogicalVolume(sPMT, glass, "LogicPMT_L");
-  lPMT_R->SetVisAttributes(pmtVis);
-  lPMT_L->SetVisAttributes(pmtVis);
-  G4double zPMT = Z_PMT_center;
-  if (fRaccordo) {
-    // Il raccordo vero (utente, 2026-11-25): le fibre escono dall'acqua ed entrano in un tubo di PMMA trasparente lungo
-    // 10 cm (diametro esterno 10 mm, interno 8 mm), incollate con colla ottica; il tubo e' accoppiato al vetro del PMT
-    // con grasso ottico. Qui: tubo dal pelo dell'acqua (z = 50 mm) a z = 150 mm, colla nel foro del tubo con le 37
-    // fibre dentro, 0.1 mm di grasso, poi il vetro del PMT (il fotocatodo, r 3.8 mm). Materiali coi nomi "WC_" per non
-    // toccare quelli dei pannelli ("Pan_"): colla n 1.56 (tipo EJ-500), grasso n 1.465 (silicone).
-    const G4double lenTubo = 100.0*mm, rEst = 5.0*mm, rInt = 4.0*mm, spGrasso = 0.1*mm;
-    G4Element* elC = nist->FindOrBuildElement("C");
-    G4Element* elH = nist->FindOrBuildElement("H");
-    G4Element* elO = nist->FindOrBuildElement("O");
-    G4Element* elSi = nist->FindOrBuildElement("Si");
-    G4Material* colla = new G4Material("WC_ColLaOttica", 1.2*g/cm3, 3);
-    colla->AddElement(elC, 18); colla->AddElement(elH, 20); colla->AddElement(elO, 3);
-    G4Material* grasso = new G4Material("WC_GrassoOttico", 1.0*g/cm3, 4);
-    grasso->AddElement(elSi, 1); grasso->AddElement(elO, 1); grasso->AddElement(elC, 2); grasso->AddElement(elH, 6);
-    G4double nColla[] = {1.56, 1.56}, nGrasso[] = {1.465, 1.465}, abs1m[] = {1.0*m, 1.0*m};
-    G4MaterialPropertiesTable* mptColla = new G4MaterialPropertiesTable();
-    mptColla->AddProperty("RINDEX", energy, nColla, nEntries); mptColla->AddProperty("ABSLENGTH", energy, abs1m, nEntries);
-    colla->SetMaterialPropertiesTable(mptColla);
-    G4MaterialPropertiesTable* mptGrasso = new G4MaterialPropertiesTable();
-    mptGrasso->AddProperty("RINDEX", energy, nGrasso, nEntries); mptGrasso->AddProperty("ABSLENGTH", energy, abs1m, nEntries);
-    grasso->SetMaterialPropertiesTable(mptGrasso);
-    // tubo di PMMA (stesso materiale e stesse proprieta' del cladding: G4_PLEXIGLASS, n 1.49)
-    G4LogicalVolume* lTubo = new G4LogicalVolume(new G4Tubs("TuboPMMA", 0, rEst, lenTubo/2, 0, 360*deg), cladMat, "TuboPMMALogic");
-    G4LogicalVolume* lColla = new G4LogicalVolume(new G4Tubs("CollaTubo", 0, rInt, lenTubo/2, 0, 360*deg), colla, "CollaTuboLogic");
-    new G4PVPlacement(0, G4ThreeVector(), lColla, "CollaTubo", lTubo, false, 0, true);
-    G4LogicalVolume* lFibTubo = makeStraight(lenTubo, "F_BunTubo");
-    lFibTubo->SetVisAttributes(bundleVis);
-    for (int f = 0; f < 37; f++)
-      new G4PVPlacement(0, G4ThreeVector(hexPos37[f].x(), hexPos37[f].y(), 0), lFibTubo, "P_BunTubo", lColla, false, f, true);
-    const G4double zTubo = waterZ + lenTubo/2;
-    G4Transform3D trTuboR = G4Translate3D(X_PMT, 0, zTubo);
-    new G4PVPlacement(trTuboR, lTubo, "TuboPMMA_R", logicWorld, false, 0, true);
-    new G4PVPlacement(trMirrorL * trTuboR, lTubo, "TuboPMMA_L", logicWorld, false, 1, true);
-    G4LogicalVolume* lGrasso = new G4LogicalVolume(new G4Tubs("Grasso", 0, rEst, spGrasso/2, 0, 360*deg), grasso, "GrassoLogic");
-    const G4double zGrasso = waterZ + lenTubo + spGrasso/2;
-    new G4PVPlacement(0, G4ThreeVector( X_PMT, 0, zGrasso), lGrasso, "Grasso_R", logicWorld, false, 0, true);
-    new G4PVPlacement(0, G4ThreeVector(-X_PMT, 0, zGrasso), lGrasso, "Grasso_L", logicWorld, false, 1, true);
-    zPMT = waterZ + lenTubo + spGrasso + 0.5*mm;
-  }
-  new G4PVPlacement(0, G4ThreeVector( X_PMT, 0, zPMT), lPMT_R, "PhysPMT_R", logicWorld, false, 0, fRaccordo);
-  new G4PVPlacement(0, G4ThreeVector(-X_PMT, 0, zPMT), lPMT_L, "PhysPMT_L", logicWorld, false, 0, fRaccordo);
+    // =======================================================
+    // --- PMT ---
+    // =======================================================
+    G4VisAttributes* pmtVis = new G4VisAttributes(G4Colour(0.0, 0.0, 1.0, 0.8));
+    pmtVis->SetForceSolid(true);
+    G4VSolid* sPMT = new G4Tubs("SolidPMT", 0, 3.8*mm, 0.5*mm, 0, 360*deg);
+    G4LogicalVolume* lPMT_R = new G4LogicalVolume(sPMT, glass, "LogicPMT_R");
+    G4LogicalVolume* lPMT_L = new G4LogicalVolume(sPMT, glass, "LogicPMT_L");
+    lPMT_R->SetVisAttributes(pmtVis);
+    lPMT_L->SetVisAttributes(pmtVis);
+    G4double zPMT = Z_PMT_center;
+    if (fRaccordo) {
+      // Il raccordo vero (utente, 2026-11-25): le fibre escono dall'acqua ed entrano in un tubo di PMMA trasparente lungo
+      // 10 cm (diametro esterno 10 mm, interno 8 mm), incollate con colla ottica; il tubo e' accoppiato al vetro del PMT
+      // con grasso ottico. Qui: tubo dal pelo dell'acqua (z = 50 mm) a z = 150 mm, colla nel foro del tubo con le 37
+      // fibre dentro, 0.1 mm di grasso, poi il vetro del PMT (il fotocatodo, r 3.8 mm). Materiali coi nomi "WC_" per non
+      // toccare quelli dei pannelli ("Pan_"): colla n 1.56 (tipo EJ-500), grasso n 1.465 (silicone).
+      const G4double lenTubo = 100.0*mm, rEst = 5.0*mm, rInt = 4.0*mm, spGrasso = 0.1*mm;
+      G4Element* elC = nist->FindOrBuildElement("C");
+      G4Element* elH = nist->FindOrBuildElement("H");
+      G4Element* elO = nist->FindOrBuildElement("O");
+      G4Element* elSi = nist->FindOrBuildElement("Si");
+      G4Material* colla = new G4Material("WC_ColLaOttica", 1.2*g/cm3, 3);
+      colla->AddElement(elC, 18); colla->AddElement(elH, 20); colla->AddElement(elO, 3);
+      G4Material* grasso = new G4Material("WC_GrassoOttico", 1.0*g/cm3, 4);
+      grasso->AddElement(elSi, 1); grasso->AddElement(elO, 1); grasso->AddElement(elC, 2); grasso->AddElement(elH, 6);
+      G4double nColla[] = {1.56, 1.56}, nGrasso[] = {1.465, 1.465}, abs1m[] = {1.0*m, 1.0*m};
+      G4MaterialPropertiesTable* mptColla = new G4MaterialPropertiesTable();
+      mptColla->AddProperty("RINDEX", energy, nColla, nEntries); mptColla->AddProperty("ABSLENGTH", energy, abs1m, nEntries);
+      colla->SetMaterialPropertiesTable(mptColla);
+      G4MaterialPropertiesTable* mptGrasso = new G4MaterialPropertiesTable();
+      mptGrasso->AddProperty("RINDEX", energy, nGrasso, nEntries); mptGrasso->AddProperty("ABSLENGTH", energy, abs1m, nEntries);
+      grasso->SetMaterialPropertiesTable(mptGrasso);
+      // tubo di PMMA (stesso materiale e stesse proprieta' del cladding: G4_PLEXIGLASS, n 1.49)
+      G4LogicalVolume* lTubo = new G4LogicalVolume(new G4Tubs("TuboPMMA", 0, rEst, lenTubo/2, 0, 360*deg), cladMat, "TuboPMMALogic");
+      G4LogicalVolume* lColla = new G4LogicalVolume(new G4Tubs("CollaTubo", 0, rInt, lenTubo/2, 0, 360*deg), colla, "CollaTuboLogic");
+      new G4PVPlacement(0, G4ThreeVector(), lColla, "CollaTubo", lTubo, false, 0, true);
+      G4LogicalVolume* lFibTubo = makeStraight(lenTubo, "F_BunTubo");
+      lFibTubo->SetVisAttributes(bundleVis);
+      for (int f = 0; f < 37; f++)
+        new G4PVPlacement(0, G4ThreeVector(hexPos37[f].x(), hexPos37[f].y(), 0), lFibTubo, "P_BunTubo", lColla, false, f, true);
+      const G4double zTubo = waterZ + lenTubo/2;
+      G4Transform3D trTuboR = G4Translate3D(X_PMT, 0, zTubo);
+      new G4PVPlacement(trTuboR, lTubo, "TuboPMMA_R", logicWorld, false, 0, true);
+      new G4PVPlacement(trMirrorL * trTuboR, lTubo, "TuboPMMA_L", logicWorld, false, 1, true);
+      G4LogicalVolume* lGrasso = new G4LogicalVolume(new G4Tubs("Grasso", 0, rEst, spGrasso/2, 0, 360*deg), grasso, "GrassoLogic");
+      const G4double zGrasso = waterZ + lenTubo + spGrasso/2;
+      new G4PVPlacement(0, G4ThreeVector( X_PMT, 0, zGrasso), lGrasso, "Grasso_R", logicWorld, false, 0, true);
+      new G4PVPlacement(0, G4ThreeVector(-X_PMT, 0, zGrasso), lGrasso, "Grasso_L", logicWorld, false, 1, true);
+      zPMT = waterZ + lenTubo + spGrasso + 0.5*mm;
+    }
+    new G4PVPlacement(0, G4ThreeVector( X_PMT, 0, zPMT), lPMT_R, "PhysPMT_R", logicWorld, false, 0, fRaccordo);
+    new G4PVPlacement(0, G4ThreeVector(-X_PMT, 0, zPMT), lPMT_L, "PhysPMT_L", logicWorld, false, 0, fRaccordo);
+  }  // fine del ramo con le fibre
 
   // =======================================================
   // --- PANNELLI SCINTILLATORI SOTTO IL SERBATOIO (solo "single_pan3") ---

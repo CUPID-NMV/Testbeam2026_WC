@@ -22,7 +22,8 @@ void EventAction::CreateCommands() {
       "(i muoni sempre). I generati li conta l'ntupla \"Run\". Per le produzioni di gamma.");
   gMessenger->DeclareProperty("photonOrigin", gPhotonOrigin,
       "true: ogni fotone in \"Fotoni\" porta l'origine della sua catena (Origine: 0 Cherenkov in acqua, "
-      "1 scintillazione nel nucleo delle fibre del WC, 2 Cherenkov nel nucleo, 3 altro) e, per la "
+      "1 scintillazione nel nucleo delle fibre del WC, 2 Cherenkov nel nucleo, 3 altro, 4 Cherenkov "
+      "nell'acrilico delle lastre di single_estremita, 5 scintillazione delle lastre) e, per la "
       "scintillazione, il ritardo di emissione (Ritardo_scint_ns). Di serie false (-1 e 0). Non cambia la fisica.");
   CatenaOttica::CreaComandi();   // /wc/output/catenaFile (2026-11-26, di serie spenta)
 }

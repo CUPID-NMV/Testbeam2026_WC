@@ -1,0 +1,21 @@
+# =======================================================
+# GAMMA DA CATTURA DI NEUTRONI TERMICI NEL FERRO DELLE PARETI/STRUTTURE (56Fe(n,g)57Fe, solo le due righe principali), flusso isotropo dalla scatola dei gamma della sala
+# Generata da Analysis_LNGS_dev/generatori/crea_macro_catture.py (2026-12-03). Da includere DOPO /run/initialize.
+# 2026-12-05: COPIA per il WC da solo (single, single_estremita): scatola dei gamma del WC (quella di
+# gun_gammas_background_righe.mac, 1300 x 1300 x 300 mm, 49400 cm^2) al posto di quella dei pannelli. Flusso dal fit
+# dell'eccesso dei pannelli: ~5e-7 gamma/cm^2/s -> 0.0247 Hz sulla scatola (Analysis_LNGS_dev/neutroni).
+# =======================================================
+/gps/particle gamma
+/gps/pos/type Surface
+/gps/pos/shape Para
+/gps/pos/centre 0 0 0 mm
+/gps/pos/halfx 650 mm
+/gps/pos/halfy 650 mm
+/gps/pos/halfz 150 mm
+/gps/ang/type cos
+/gps/ene/type User
+/gps/hist/type energy
+/gps/hist/point 7.630886 0.000000e+00
+/gps/hist/point 7.631386 6.530000e-01
+/gps/hist/point 7.645295 0.000000e+00
+/gps/hist/point 7.645795 5.490000e-01

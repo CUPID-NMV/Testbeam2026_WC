@@ -1,0 +1,46 @@
+# GUI dell'opzione F con le fettine a caramella (2026-12-04 sera): lastra di EJ-286 da 2 mm sul fondo, curva della
+# lastra 15 mm, 36 fettine da 4.5 mm per lato (4 colonne) che partono subito dopo la curva, ruotano di 90 gradi e curvano
+# di piatto (raggi 10 mm) fino al quadrato 18 x 18 mm sotto il PMT H13543 sul coperchio; specchio su bordi e fettine.
+#   cd build-arm64-lastra && ./WCtestbeamSim single_estremita vis_lastra_F_fettine.mac gui
+# Nella GUI: /run/beamOn 1 (un muone verticale al centro della tanica; si sposta con /gps/position).
+/wc/lastra/spessore 2
+/wc/lastra/posizione fondo
+/wc/lastra/materiale ej286
+/wc/lastra/riflettente true
+/wc/lastra/guida fettine
+/wc/lastra/larghezzaFettina 4.5
+/wc/lastra/raggioCurva 15
+/wc/lastra/altezzaRastrematura 0
+/wc/lastra/raggioFettine 10
+/run/initialize
+/vis/open OGLSQt 1100x800-0+0
+/vis/viewer/set/autoRefresh false
+/vis/verbose errors
+/vis/drawVolume
+/vis/viewer/set/style surface
+/vis/viewer/set/background white
+/vis/geometry/set/visibility World 0 false
+/vis/geometry/set/visibility WaterLogic 0 false
+/vis/geometry/set/forceWireframe TankLogic 0 false
+/vis/geometry/set/forceSolid TankLogic 0 true
+/vis/geometry/set/colour TankLogic 0 0.45 0.45 0.45 0.15
+/vis/geometry/set/colour LastraFondoLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour LastraCurvaLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour BlocchettoLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour LogicPMT_R 0 0.0 0.0 0.9 1.0
+/vis/geometry/set/colour LogicPMT_L 0 0.0 0.0 0.9 1.0
+/vis/scene/add/trajectories smooth
+/vis/modeling/trajectories/create/drawByParticleID
+/vis/modeling/trajectories/drawByParticleID-0/set opticalphoton yellow
+/vis/scene/endOfEventAction accumulate
+/vis/viewer/set/upVector 0 0 1
+/vis/viewer/set/viewpointVector -1.0 -1.0 0.7
+/vis/viewer/set/targetPoint 400 0 0 mm
+/vis/viewer/zoomTo 2.2
+/vis/viewer/set/autoRefresh true
+/vis/viewer/flush
+/wc/vis/photonFraction 0.01
+/gps/particle mu-
+/gps/energy 3 GeV
+/gps/direction 0 0 -1
+/gps/position 0 60 300 mm

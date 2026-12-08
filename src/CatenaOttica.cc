@@ -30,13 +30,17 @@ enum C {
   CerNati, CerNatiUV, CerAbsAcqua, CerAbsRivest, CerAbsHDPE, CerWLS, CerAbsCore, CerAbsClad, CerPMT, CerAltro,
   // riemessi dalla WLS (discendenti del Cherenkov nell'acqua)
   WlsNati, WlsPMTCore, WlsPMTClad, WlsAbsCore, WlsAbsClad, WlsReWLS, WlsUscitiAcqua, WlsUscitiAltrove, WlsAltro,
+  // lastre WLS di single_estremita (2026-12-04, colonne in fondo): Cherenkov assorbito dal WLS o dalla matrice
+  // dell'acrilico; riemessi nell'acrilico arrivati al PMT, e riemessi assorbiti dalla matrice dell'acrilico
+  CerWLSLastra, CerAbsLastra, WlsPMTLastra, WlsAbsLastra,
   NC
 };
 const char* kNomi[NC] = {
   "cer_nati", "cer_nati_uv400", "cer_abs_acqua", "cer_abs_rivestimento", "cer_abs_hdpe", "cer_wls", "cer_abs_core",
   "cer_abs_clad", "cer_pmt", "cer_altro",
   "wls_nati", "wls_pmt_core", "wls_pmt_clad", "wls_abs_core", "wls_abs_clad", "wls_riassorbiti", "wls_morti_acqua",
-  "wls_morti_altrove", "wls_altro"};
+  "wls_morti_altrove", "wls_altro",
+  "cer_wls_lastra", "cer_abs_lastra", "wls_pmt_lastra", "wls_abs_lastra"};
 
 G4ThreadLocal long* gCont = nullptr;
 G4ThreadLocal std::unordered_map<G4int, G4double>* gClad = nullptr;   // percorso nel cladding per traccia WLS
@@ -51,6 +55,9 @@ G4bool InPMT(const G4VPhysicalVolume* pv) {
   return pv && pv->GetLogicalVolume()->GetName().rfind("LogicPMT", 0) == 0;
 }
 G4bool InAcqua(const G4VPhysicalVolume* pv) { return pv && pv->GetName() == "WaterPhys"; }
+G4bool InLastra(const G4VPhysicalVolume* pv) {   // lastre, rastremature e bacchette di single_estremita
+  return pv && pv->GetLogicalVolume()->GetMaterial()->GetName().rfind("WC_Lastra", 0) == 0;
+}
 G4bool InHDPE(const G4VPhysicalVolume* pv) {
   return pv && pv->GetLogicalVolume()->GetMaterial()->GetName() == "G4_POLYETHYLENE";
 }
@@ -118,12 +125,13 @@ void CatenaOttica::Passo(const G4Step* step) {
 
   if (!wls) {
     if (InPMT(pvPre)) gCont[CerPMT]++;
-    else if (proc == "OpWLS") gCont[InCore(pvPre) ? CerWLS : CerAltro]++;
+    else if (proc == "OpWLS") gCont[InCore(pvPre) ? CerWLS : InLastra(pvPre) ? CerWLSLastra : CerAltro]++;
     else if (proc == "OpAbsorption") {
       if (InAcqua(pvPre)) gCont[CerAbsAcqua]++;
       else if (InCore(pvPre)) gCont[CerAbsCore]++;
       else if (InCladding(pvPre)) gCont[CerAbsClad]++;
       else if (InHDPE(pvPre)) gCont[CerAbsHDPE]++;
+      else if (InLastra(pvPre)) gCont[CerAbsLastra]++;
       else gCont[CerAltro]++;
     } else {
       // ucciso a un bordo: l'assorbimento sulla superficie (rivestimento, HDPE) ha come processo del passo
@@ -141,10 +149,14 @@ void CatenaOttica::Passo(const G4Step* step) {
     return;
   }
   // riemessi dalla WLS
-  if (InPMT(pvPre)) {
+  const G4LogicalVolume* lvNascita = tr->GetLogicalVolumeAtVertex();
+  const G4bool daLastra = lvNascita && lvNascita->GetMaterial()->GetName().rfind("WC_Lastra", 0) == 0;
+  if (InPMT(pvPre) && daLastra) gCont[WlsPMTLastra]++;
+  else if (InPMT(pvPre)) {
     auto it = gClad->find(tr->GetTrackID());
     gCont[(it != gClad->end() && it->second > 1. * mm) ? WlsPMTClad : WlsPMTCore]++;
   } else if (proc == "OpWLS") gCont[WlsReWLS]++;
+  else if (proc == "OpAbsorption" && InLastra(pvPre)) gCont[WlsAbsLastra]++;
   else if (proc == "OpAbsorption" && InCore(pvPre)) gCont[WlsAbsCore]++;
   else if (proc == "OpAbsorption" && InCladding(pvPre)) gCont[WlsAbsClad]++;
   else if (InAcqua(pvPre)) gCont[WlsUscitiAcqua]++;

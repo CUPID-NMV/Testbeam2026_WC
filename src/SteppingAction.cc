@@ -29,6 +29,7 @@ G4int CodiceVolume(const G4StepPoint* p) {
   if (nome == "TankPhys") return OrigineCatena::Serbatoio;
   const G4String& mat = pv->GetLogicalVolume()->GetMaterial()->GetName();
   if (mat == "G4_PLEXIGLASS") return OrigineCatena::RivestimentoFibra;
+  if (mat.rfind("WC_Lastra", 0) == 0) return OrigineCatena::Lastra;
   if (mat == "G4_POLYETHYLENE") return OrigineCatena::SupportiHDPE;
   if (mat == "G4_GLASS_PLATE") return OrigineCatena::PMT;
   if (mat == "G4_AIR") return OrigineCatena::Aria;
@@ -82,11 +83,16 @@ void EtichettaFotoni(const G4Step* step) {
     const G4int pC = catena ? catena->Processo() : G4int(OrigineCatena::Primario);
     OrigineFotone* info = nullptr;
     if (proc == "Scintillation") {
+      const G4bool lastraS = nome.rfind("Lastra_", 0) == 0;   // lastra e fettine di single_estremita
       info = (nome == "core") ? new OrigineFotone(OrigineFotone::ScintFibra, s->GetGlobalTime() - pre->GetGlobalTime(), vC, pC)
-                              : new OrigineFotone(OrigineFotone::Altro, 0., vC, pC);
+           : lastraS ? new OrigineFotone(OrigineFotone::ScintLastra, s->GetGlobalTime() - pre->GetGlobalTime(), vC, pC)
+                     : new OrigineFotone(OrigineFotone::Altro, 0., vC, pC);
     } else if (proc == "Cerenkov") {
+      const G4bool lastra = nome.rfind("Lastra_", 0) == 0 || nome.rfind("Rastrematura_", 0) == 0 ||
+                            nome.rfind("Bacchetta_", 0) == 0;   // single_estremita
       const G4int o = (nome == "WaterPhys") ? OrigineFotone::CherenkovAcqua
-                    : (nome == "core") ? OrigineFotone::CherenkovFibra : OrigineFotone::Altro;
+                    : (nome == "core") ? OrigineFotone::CherenkovFibra
+                    : lastra ? OrigineFotone::CherenkovLastra : OrigineFotone::Altro;
       info = new OrigineFotone(o, 0., vC, pC);
     } else if (proc == "OpWLS") {
       const auto* m = dynamic_cast<const OrigineFotone*>(madre->GetUserInformation());
@@ -150,9 +156,11 @@ void SteppingAction::UserSteppingAction(const G4Step* step) {
     if (prePoint->GetPhysicalVolume() && postPoint->GetPhysicalVolume()) {
       G4String preName  = prePoint->GetPhysicalVolume()->GetName();
       G4String postName = postPoint->GetPhysicalVolume()->GetName();
+      // (single_estremita: l'ingresso nelle lastre WLS e nelle rastremature conta come l'ingresso nelle fibre)
       bool isFiber = (postName.find("P_")    != std::string::npos ||
                       postName.find("Fib")   != std::string::npos ||
-                      postName.find("Fiber") != std::string::npos);
+                      postName.find("Fiber") != std::string::npos ||
+                      postName.rfind("Lastra_", 0) == 0 || postName.rfind("Rastrematura_", 0) == 0);
       if (preName == "WaterPhys" && isFiber) {
         if (track->GetCreatorProcess() &&
             track->GetCreatorProcess()->GetProcessName() == "Cerenkov") {

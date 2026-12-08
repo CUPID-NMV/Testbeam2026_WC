@@ -1,0 +1,104 @@
+# =======================================================
+# GAMMA DA CATTURA DI NEUTRONI TERMICI NEL SILICIO DELLE PARETI (28Si(n,g)29Si), flusso isotropo dalla scatola dei gamma della sala
+# Generata da Analysis_LNGS_dev/generatori/crea_macro_catture.py (2026-12-03). Da includere DOPO /run/initialize.
+# =======================================================
+/gps/particle gamma
+/gps/pos/type Surface
+/gps/pos/shape Para
+/gps/pos/centre -200 15 -100 mm
+/gps/pos/halfx 1000 mm
+/gps/pos/halfy 500 mm
+/gps/pos/halfz 280 mm
+/gps/ang/type cos
+/gps/ene/type User
+/gps/hist/type energy
+/gps/hist/point 0.397450 0.000000e+00
+/gps/hist/point 0.397950 1.779420e-02
+/gps/hist/point 0.476350 0.000000e+00
+/gps/hist/point 0.476850 5.931400e-02
+/gps/hist/point 0.753950 0.000000e+00
+/gps/hist/point 0.754450 2.965700e-02
+/gps/hist/point 0.950080 0.000000e+00
+/gps/hist/point 0.950580 7.117680e-02
+/gps/hist/point 1.038640 0.000000e+00
+/gps/hist/point 1.039140 1.364222e-01
+/gps/hist/point 1.152210 0.000000e+00
+/gps/hist/point 1.152710 5.278946e-01
+/gps/hist/point 1.273080 0.000000e+00
+/gps/hist/point 1.273580 1.690449e+01
+/gps/hist/point 1.415290 0.000000e+00
+/gps/hist/point 1.415790 2.135304e-01
+/gps/hist/point 1.445890 0.000000e+00
+/gps/hist/point 1.446390 7.948076e-01
+/gps/hist/point 1.539930 0.000000e+00
+/gps/hist/point 1.540430 3.499526e-01
+/gps/hist/point 1.564740 0.000000e+00
+/gps/hist/point 1.565240 5.160318e-01
+/gps/hist/point 1.760150 0.000000e+00
+/gps/hist/point 1.760650 4.151980e-02
+/gps/hist/point 1.793260 0.000000e+00
+/gps/hist/point 1.793760 6.643168e-01
+/gps/hist/point 1.867040 0.000000e+00
+/gps/hist/point 1.867540 7.710820e-01
+/gps/hist/point 2.027730 0.000000e+00
+/gps/hist/point 2.028230 4.389236e-01
+/gps/hist/point 2.092640 0.000000e+00
+/gps/hist/point 2.093140 1.957362e+01
+/gps/hist/point 2.123550 0.000000e+00
+/gps/hist/point 2.124050 2.372560e-02
+/gps/hist/point 2.425480 0.000000e+00
+/gps/hist/point 2.425980 3.001288e+00
+/gps/hist/point 2.507990 0.000000e+00
+/gps/hist/point 2.508490 2.491188e-01
+/gps/hist/point 2.905950 0.000000e+00
+/gps/hist/point 2.906450 4.151980e-02
+/gps/hist/point 3.538730 0.000000e+00
+/gps/hist/point 3.539230 7.058366e+01
+/gps/hist/point 3.566250 0.000000e+00
+/gps/hist/point 3.566750 3.558840e-02
+/gps/hist/point 3.660550 0.000000e+00
+/gps/hist/point 3.661050 4.092666e+00
+/gps/hist/point 3.841150 0.000000e+00
+/gps/hist/point 3.841650 4.151980e-02
+/gps/hist/point 3.954190 0.000000e+00
+/gps/hist/point 3.954690 2.609816e+00
+/gps/hist/point 4.481850 0.000000e+00
+/gps/hist/point 4.482350 1.067652e-01
+/gps/hist/point 4.632050 0.000000e+00
+/gps/hist/point 4.632550 2.372560e-02
+/gps/hist/point 4.839350 0.000000e+00
+/gps/hist/point 4.839850 2.372560e-01
+/gps/hist/point 4.879950 0.000000e+00
+/gps/hist/point 4.880450 1.779420e-01
+/gps/hist/point 4.933730 0.000000e+00
+/gps/hist/point 4.934230 6.583854e+01
+/gps/hist/point 5.096150 0.000000e+00
+/gps/hist/point 5.096650 4.151980e-02
+/gps/hist/point 5.106490 0.000000e+00
+/gps/hist/point 5.106990 3.677468e+00
+/gps/hist/point 5.405150 0.000000e+00
+/gps/hist/point 5.405650 3.558840e-02
+/gps/hist/point 5.634150 0.000000e+00
+/gps/hist/point 5.634650 1.245594e-01
+/gps/hist/point 5.784450 0.000000e+00
+/gps/hist/point 5.784950 1.779420e-02
+/gps/hist/point 6.046660 0.000000e+00
+/gps/hist/point 6.047160 3.262270e-01
+/gps/hist/point 6.379550 0.000000e+00
+/gps/hist/point 6.380050 1.126966e+01
+/gps/hist/point 6.444650 0.000000e+00
+/gps/hist/point 6.445150 1.186280e-01
+/gps/hist/point 6.711150 0.000000e+00
+/gps/hist/point 6.711650 2.965700e-02
+/gps/hist/point 6.907350 0.000000e+00
+/gps/hist/point 6.907850 5.931400e-02
+/gps/hist/point 7.056650 0.000000e+00
+/gps/hist/point 7.057150 1.601478e-01
+/gps/hist/point 7.198950 0.000000e+00
+/gps/hist/point 7.199450 7.058366e+00
+/gps/hist/point 7.521550 0.000000e+00
+/gps/hist/point 7.522050 1.186280e-02
+/gps/hist/point 7.993650 0.000000e+00
+/gps/hist/point 7.994150 1.779420e-02
+/gps/hist/point 8.471970 0.000000e+00
+/gps/hist/point 8.472470 2.170892e+00

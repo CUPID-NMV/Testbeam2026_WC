@@ -33,7 +33,9 @@ public:
     CherenkovAcqua =  0,   // Cherenkov nell'acqua (WaterPhys)
     ScintFibra     =  1,   // scintillazione nel nucleo delle fibre del WC ("core")
     CherenkovFibra =  2,   // Cherenkov nel nucleo delle fibre del WC
-    Altro          =  3    // tutto il resto (rivestimenti, HDPE, pannelli, ...)
+    Altro          =  3,   // tutto il resto (rivestimenti, HDPE, pannelli, ...)
+    CherenkovLastra =  4,  // Cherenkov nell'acrilico di lastre, rastremature e bacchette (single_estremita, 2026-12-04)
+    ScintLastra    =  5    // scintillazione della lastra di PVT e delle fettine (single_estremita, 2026-12-05), col ritardo
   };
 
   OrigineFotone(G4int origine, G4double ritardo, G4int volCatena = -1, G4int procCatena = -1)
@@ -74,7 +76,8 @@ public:
     PMT               = 5,   // vetro dei PMT
     Pannelli          = 6,   // qualunque volume dei pannelli (involucro compreso)
     Aria              = 7,   // il mondo
-    AltroVolume       = 8
+    AltroVolume       = 8,
+    Lastra            = 9    // lastre WLS, rastremature e bacchette (single_estremita, materiali "WC_Lastra...")
   };
   enum Processo {
     Compton          = 0,

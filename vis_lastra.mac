@@ -1,0 +1,44 @@
+# GUI della geometria single_estremita (lastre WLS alle estremita', 2026-12-04):
+#   cd build-arm64-lastra && ./WCtestbeamSim single_estremita vis_lastra.mac gui
+# Spessore e rastrematura vanno dati qui, prima di /run/initialize. Poi nella GUI: /run/beamOn 1 (un muone verticale
+# vicino alla lastra +X; si sposta con /gps/position).
+# Acqua invisibile, pareti della tanica grigie semitrasparenti, lastra + rastrematura + bacchetta arancioni, PMT blu
+# (utente 2026-12-04: "rendere i bordi semitrasparenti [...] non usare il celeste ma un grigio o un verde").
+/wc/lastra/spessore 2
+/wc/lastra/altezzaRastrematura 50
+/wc/lastra/posizione foro
+/wc/lastra/riflettente true
+/run/initialize
+/vis/open OGLSQt 1000x750-0+0
+/vis/viewer/set/autoRefresh false
+/vis/verbose errors
+/vis/drawVolume
+/vis/viewer/set/style surface
+/vis/viewer/set/background white
+/vis/geometry/set/visibility World 0 false
+/vis/geometry/set/visibility WaterLogic 0 false
+/vis/geometry/set/forceWireframe TankLogic 0 false
+/vis/geometry/set/forceSolid TankLogic 0 true
+/vis/geometry/set/colour TankLogic 0 0.45 0.45 0.45 0.15
+/vis/geometry/set/colour LastraLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour RastrematuraLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour LastraFondoLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour LastraCurvaLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour BacchettaLogic 0 0.85 0.4 0.0 0.9
+/vis/geometry/set/colour LogicPMT_R 0 0.0 0.0 0.8 1.0
+/vis/geometry/set/colour LogicPMT_L 0 0.0 0.0 0.8 1.0
+/vis/scene/add/trajectories smooth
+/vis/modeling/trajectories/create/drawByParticleID
+/vis/modeling/trajectories/drawByParticleID-0/set opticalphoton yellow
+/vis/scene/endOfEventAction accumulate
+/vis/viewer/set/upVector 0 0 1
+/vis/viewer/set/viewpointVector -1.2 -1.0 0.8
+/vis/viewer/set/targetPoint 400 0 20 mm
+/vis/viewer/zoomTo 2.5
+/vis/viewer/set/autoRefresh true
+/vis/viewer/flush
+/wc/vis/photonFraction 0.01
+/gps/particle mu-
+/gps/energy 3 GeV
+/gps/direction 0 0 -1
+/gps/position 380 60 300 mm

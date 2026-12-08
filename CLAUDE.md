@@ -29,6 +29,56 @@ volte i gamma, fra dark count, crosstalk e PDE.
 - **2 PMT** (disco vetro r=3.8 mm) a Z=59.5 mm (faccia +Z)
 - **Volume mondo**: 18 × 6 × 6 m (±9 m in X per coprire fasci inclinati fino a 75°)
 
+### Lastre WLS alle estremita', senza fibre (`single_estremita`, 2026-12-04)
+Opzione E2 del piano della lastra (`PIANO_LASTRA_SCINTILLATORE.md`), chiesta dall'utente: stessa tanica, stesso
+rivestimento, stessi PMT a X = ±440 mm, **niente fibre e niente pettini**. Su ognuna delle due pareti corte, nell'acqua:
+- **lastra** di acrilico con bis-MSB (WLS non scintillante, come le piastre dell'OD di Super-K), 358 mm di larghezza, a
+  1 mm dai fianchi e dal fondo, fino a z = 50 − H; di serie centrata sull'asse del foro del PMT (vedi `posizione`);
+- **rastrematura** (solido tessellato) dal bordo alto della lastra al cilindro da 8 mm sotto il foro, al pelo
+  dell'acqua; di serie dello stesso acrilico WLS;
+- **bacchetta** di PMMA normale da 8 mm nel foro del coperchio, dal pelo dell'acqua al PMT (8.9 mm), grasso 0.1 mm,
+  PMT r = 4 mm (H10721-210; la QE in analisi) **nel foro, a filo della parete esterna, come nella `single`** (z = 59.5
+  mm). Fino al 4/12 sera la bacchetta era di 100 mm col PMT a z ≈ 151 mm, come il raccordo di `/wc/ottica/raccordo true`:
+  sbagliato (utente: "il PMT ha la finestra praticamente attaccata alla parete esterna della tanica").
+
+Comandi `/wc/lastra/` (prima di `/run/initialize`, solo in questa geometria): `spessore` (mm, di serie 2; nel piano
+1/2/3/5), `altezzaRastrematura` (H, mm, di serie 50), `assorbimentoPicco` (lunghezza d'assorbimento del bis-MSB a 350
+nm, mm, di serie 0.45 = 50 mg/L come Super-K), `rastrematuraWLS` (true di serie; false = PMMA normale). Materiali
+`WC_LastraAcrilicoWLS`, `WC_LastraPVT_bc480/484`, `WC_LastraGuidaPMMA` (prefisso `WC_Lastra`, che CatenaOttica e
+SteppingAction usano per riconoscerli; non `G4_PLEXIGLASS`, che e' il cladding, ne' il PVT NIST dei pannelli).
+`materiale`: `acrilico` (bis-MSB, di serie), `bc480`, `bc484` (WLS in PVT di Luxium, n 1.58/1.59, spettri del
+datasheet; quello del BC-480 supposto: Luxium da' solo 300-360 nm -> 425 nm), `ej286` (Eljen, PVT n 1.58, 355 -> 425
+nm, scintillazione soppressa >100x), sempre senza scintillazione. `strisce` (mm, di serie 0; 4/12 sera, utente: "guida
+di luce tagliata a fettine per entrare nella finestra del fotocatodo"): guida a strisce verso un PMT grande (H13543,
+18 x 18 mm: larghezza coperta = min(358, 324/spessore)); le strisce non si costruiscono, una fascia sul bordo alto
+(`LogicPMT_R/L`) fa da fotocatodo, il resto del bordo e' a specchio, niente rastrematura/bacchetta/PMT; la
+trasmissione delle strisce si mette in analisi (`guida fascia`). `scintillazione` (fotoni/MeV, di serie 0; 5/12):
+scintillazione della lastra di PVT e delle fettine, con lo spettro d'emissione del colorante, 2.1 ns, Birks 0.126 mm/MeV;
+i fotoni hanno `Origine` = 5 col ritardo d'emissione, per riscalarli in analisi (si produce a 10000, un PVT normale). `guida fettine` (4/12 sera, utente: fettine "curvandole e
+ruotandole (tipo caramella) [...] uno accanto all'altra a formare un quadrato di lato 18mm [...] equidistanziate"):
+N = 18/spessore fettine larghe 18 mm equidistanziate sul bordo alto, che salgono ruotando di 90° sul proprio asse, poi
+curvano di piatto (corsie orizzontali a quote distanziate di t e curve concentriche, o una S per quelle vicine al
+centro) fino a stare una accanto all'altra in N t x 18 mm sotto un PMT H13543 18 x 18 mm allo stesso posto del PMT di
+oggi (foro quadrato 19 mm nel coperchio, blocchetto di PVT, grasso, vetro quadrato a filo della parete esterna). Tutto
+dentro la tanica, nell'altezza H. La prima versione (a pila, tratti diritti, prove `prova8`) e' stata sostituita.
+`larghezzaFettina` (mm, di serie 18): con 9 le fettine sono il doppio, in due colonne da 9 mm affiancate nel quadrato
+(si spostano di 4.5 mm in x mentre ruotano), con torsione e curve piu' dolci. `altezzaRastrematura 0` = la massima
+(con `fondo` le fettine partono subito dopo la curva della lastra, senza tratto verticale: con `raggioCurva` piu'
+piccolo c'e' piu' altezza per le fettine); `raggioFettine` (mm, 0 = max(10, 3t)) e' il raggio delle loro curve. `posizione`: **`foro`** (di serie dal
+4/12 sera, utente: "non facciamogli fare la curva [...] allinea la parte rettangolare al centro del foro") = lastra
+centrata sull'asse del foro (X = ±440 mm, ~40 mm d'acqua dietro), rastrematura dritta; `parete` = lastra a 1 mm dalla
+parete corta, rastrematura piegata di ~4 cm (prime prove); `fondo` (opzione F, 4/12 sera, utente: "la lastra in
+basso, pero' senza fibre, sempre con la rastrematura") = lastra orizzontale sul fondo che a ogni estremita' curva in su
+di 90° (`raggioCurva`, di serie 40 mm) in un tratto verticale sull'asse del foro, poi la rastrematura: un pezzo solo
+letto dai due PMT. `riflettente` (true/false, di serie false; utente 4/12
+sera: "mettiamo il riflettente su bordi e rastrematura") e `riflettivita` (di serie 0.90): bordi della lastra (fondo e
+fianchi, volumi d'aria da 0.1 mm) e fianchi della rastrematura avvolti in uno specchio con un velo d'aria
+(`polishedbackpainted`, tutto speculare; dall'acqua specchio opaco); le facce grandi della lastra restano nude. Codice in
+`src/SingleModuleDetectorEstremita.cc`. Il Cherenkov nell'acrilico ha `Origine` = 4 e la catena volume `Lastra` = 9;
+la catena ottica (`/wc/output/catenaFile`) ha in fondo le colonne `cer_wls_lastra`, `cer_abs_lastra`,
+`wls_pmt_lastra`, `wls_abs_lastra`; `N_Cerenkov_entrati` conta anche l'ingresso nelle lastre e nelle rastremature.
+Binario di prova in `build-arm64-lastra/`. Risultati: `Analysis_lastra/` e il piano.
+
 ### WC sopra i tre pannelli del LNGS (`single_pan3`, ramo `pannelli`, 2026-10-30)
 - La `single` sopra **tre pannelli di scintillatore identici** (`ScintPanel`,
   porting del MC della collega di Yale, layout **Nested**, wrapping Tyvek):
