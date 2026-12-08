@@ -99,6 +99,18 @@ SIF=~/wcsim/wcsim_28c2c05.sif OUT=~/scratch/wcsim/gamma_24h bash bouchet_produci
   o va oltre il tempo, rilanciare lo stesso comando: rifa' solo i pezzi senza `.ok`.
 - I `.root` si analizzano come quelli del Mac (`digit_daq.py`, `SiPM_maker.py`).
 
+## Il WC da solo (geometrie senza pannelli) e le lastre
+
+`bouchet_produci.sh` e' nato per `single_pan3`: piano dei muoni e scatola dei gamma coprono anche
+i pannelli. Per il WC da solo (`GEOMETRIA=single` o `single_estremita`) servono un piano dei
+muoni piu' piccolo e il suo rate: `MAC_DOPO` (righe di macro dopo quella della sorgente, es.
+`/gps/pos/halfx ...`) e `RATE` (eventi generati al secondo; con `MAC_DOPO` e' obbligatorio).
+`MACRO_MUONI` sceglie un'altra macro dei muoni. Le produzioni delle lastre (1 e 2 mm, 100 anni
+di muoni e 24 ore di gamma) hanno uno script loro, `docker/bouchet_lastre.sh`, con istruzioni in
+`docker/produzione_lastre_bouchet.md`; `docker/bouchet_compila.sh` compila un commit dentro
+un'immagine esistente quando non c'e' Docker per costruirne una nuova, e
+`docker/controlla_lastre.py` confronta prove e produzioni coi numeri del Mac.
+
 ## Quando il codice cambia
 
 Commit, `bash docker/costruisci.sh <utente>` (nuovo tag), su Bouchet `apptainer pull` del
