@@ -641,3 +641,85 @@ di muoni ma solo 72 s di gamma. MC ideale.
 - **Somma A + B senza condizioni** (sezione 4c del notebook, 8/12): lastra S = 100 A + B ≥ 23 → 91.9% a 0.087 Hz, ≥ 41 →
   85.8% a 0.010 Hz (peggio di A∩B); fibre non scintillanti A + B ≥ 5 → 91.7% a 0.069 Hz (5 gamma in 72 s). Sulla somma,
   a ~0.1 Hz, lastra e fibre non scintillanti pari; i gamma della lastra arrivano a ~60-70 PE di somma.
+
+## Bilancio della guida lastra -> fettine -> PMT (10 dicembre)
+
+Strumenti nuovi del MC (utente: "ok" alla lista delle modifiche; tutti spenti di serie, regressione bit per bit
+superata): ntupla `Destino` (`/wc/output/destinoFotoni true`, `src/DestinoFotoni.cc`), sorgenti
+`gun_fotoni_lastra.mac` / `gun_fotoni_curva.mac` (spettro dell'EJ-286 nella lastra), `gun_muons_verticali_wc.mac`,
+`/wc/lastra/rugosita`, `/wc/lastra/perditaRiflessione`, `/wc/lastra/veloSpecchio aria|acqua`,
+`/wc/lastra/rugositaFettine` (in Geant4 rende lambertiano anche lo specchio: pessimistico). 38 mini-MC
+(`Analysis_lastra/generatori/bilancio_guida.sh`), notebook `Analysis_lastra/bilancio_guida.ipynb` (conclusioni nella
+sezione 4), figure in `Analysis_lastra/bilancio_guida/`.
+
+Per 100 fotoni nati nella lastra piana (1 mm / 2 mm): escono subito dalle facce 47 / 47; persi nella lastra 18 / 25
+(assorbimento 11 / 17, specchi dei fianchi 6 / 7); curva 4 / 8; fettine 16 / 8 (torsione 12 / 6); al PMT 15 / 12.
+
+- Le fettine trasmettono il 29% di chi ci entra; con 1 mm il 41% viene respinto indietro da torsione e curve. Il
+  passaggio blocchetto -> PMT va bene (97%).
+- Facce della lastra: σα 1° → x0.70 (2 mm x0.74), 3° → x0.40; perdita 0.1% a urto → x0.87. Da misurare.
+- Velo d'acqua sotto lo specchio x0.44 / x0.51: le fettine devono stare all'asciutto. Specchio R 0.98 → x1.18.
+- Muoni verticali: 41.3 / 34.4 PE per PMT (MC ideale), la sorgente di fotoni riproduce la catena dei muoni.
+
+Discussi lo stesso giorno (niente MC ancora, servono modifiche al codice e l'ok dell'utente): guida in PMMA
+trasparente incollata (EJ-500) a una lastra piatta di EJ-286 (stima per una striscia dritta: all'asciutto 74% contro
+82% del PVT, bagnata 35% contro 57%); guida "a pila" (18 strisce da 18 mm, S nello spessore e ventaglio tagliato nel
+piano, niente torsione; disegni `figure/pila_*.png`, `generatori/disegna_pila.py`); vano asciutto rigido a ogni
+estremita' con la tenuta sulla lastra bagnata (FEP o grasso PFPE, n <= 1.33: otticamente gratis; silicone ~-16%).
+Dati Eljen: EJ-286 colato da 5 mm in su (60 x 101 cm), fogli sottili 1-2 mm fino a 50 x 50 cm (nella lista c'e'
+l'EJ-280, non l'EJ-286); PVT ammorbidisce a 75 °C, uso sotto i 60 °C.
+
+### Caramella e pila a confronto (10 dicembre, solo geometria)
+
+Notebook `Analysis_lastra/confronto_guide.ipynb` (generatore `generatori/crea_nb_confronto_guide.py`), figure in
+`Analysis_lastra/confronto_guide/`. La caramella e' ricostruita dal codice del MC, la pila e' la proposta (non nel MC).
+
+- Stessa copertura del bordo per costruzione (324 mm² sul PMT): 90.5% con 1 mm, 45% con 2 mm.
+- La caramella va in orizzontale (corsie fino a 148 mm), quindi deve ruotare di 90°. La pila non ruota, ma il suo
+  ventaglio nel piano inclina le strisce di bordo fino a 78°: li' sono larghe davvero 3.8 mm su 18.
+- Tetto del ventaglio della pila (biliardo 2D con pareti perfette = limite dell'étendue): 0.47 in media (0.21 al bordo,
+  0.97 al centro); 0.58-0.59 col ventaglio su tutta l'altezza. Caramella nel MC, con tutte le perdite: 0.29.
+- Le strisce di bordo della pila non possono fare meglio della caramella; il guadagno possibile (al massimo ~x1.6-2
+  sulle fettine) viene dalle strisce centrali e dipende dai bordi tagliati (~25 rimbalzi per le strisce di bordo).
+  Da mettere nel MC (serve l'ok), col ventaglio su tutta l'altezza.
+
+### La pila nel MC (10 dicembre pomeriggio)
+
+Utente: "mettila nel MC e fai i test che abbiamo fatto questa mattina anche per la pila e confrontiamo i risultati".
+`/wc/lastra/guida pila` (18 strisce da 18 mm per lato con 1 mm, 9 con 2 mm; S nello spessore in
+`/wc/lastra/altezzaSPila` 28 mm, poi ventaglio nel piano), `/wc/lastra/ventaglioPila sopraS | tutto` (tutto = ventaglio
+su tutta l'altezza con strati alternati, pari poi dispari, se no le strisce vicine si compenetrano). Controllo delle
+sovrapposizioni pulito; regressione della caramella identica bit per bit. 54 mini-MC (`generatori/bilancio_pila.sh`),
+notebook `Analysis_lastra/bilancio_pila.ipynb`, figure in `Analysis_lastra/bilancio_pila/`, immagini
+`figure/geometria_pila_*`.
+
+- Asciutta, specchio R 90%, fotoni al PMT (1 mm): caramella 15.1%, pila 13.5%, pila alta 16.0%; muoni 41.3 / 38.2 /
+  45.6 PE per PMT. Con 2 mm: 11.8% / 8.5% / 10.1%; 34.4 / 24.9 / 30.5 PE.
+- Le strisce trasmettono il 26% e il 33% (tetto del ventaglio 47% e 59%); le strisce di bordo meno della caramella.
+- Avvolgimento bagnato: caramella x0.44, pila x0.73, pila alta x0.77 (1 mm): bagnate 6.7% / 9.8% / 12.4%.
+- Facce della lastra: la pila soffre di piu' (rugosita' 1°: x0.60 contro x0.70).
+- Specchio R 98%: 17.9% / 17.7% / 19.9% (1 mm).
+- Teflon al posto dello specchio sulle strisce (`/wc/lastra/incartoStrisce teflon`, `riflettivitaTeflon`; utente:
+  "procedi con il teflon"; `generatori/bilancio_teflon.sh`, sezione 2b del notebook): asciutto, Teflon R 95-98% =
+  specchio d'alluminio R 90% (1 mm: caramella 14.4-14.9%, pila 12.9-13.8%, pila alta 16.3-16.7%); bagnato peggio dello
+  specchio (pila alta 9.8% contro 12.4%). Meglio di tutti lo specchio speculare R 98% (pila alta 19.9%).
+
+### Efficienza sui muoni e falsi per guide e incarti (10 dicembre, stima)
+
+`Analysis_lastra/tabella_guide.ipynb` (utente: "la classica tabella delle efficienza per i muoni e relativa rate di
+fake per le diverse opzioni"): produzione della notte (caramella 1 mm, S = 100) riscalata evento per evento col
+rapporto di trasmissione dei mini-MC. MC ideale: a falsi fissati tutte le opzioni asciutte uguali entro ~1 punto
+(< 0.1 Hz: 92.7-93.8%; < 0.01 Hz: 89.9-90.5%). Con ε = 23%: < 0.1 Hz caramella alluminio 87.8%, pila alta alluminio
+88.5%, pila alta specchio 98% 90.7%, caramella bagnata 76.7%, pila alta bagnata 84.2%; < 0.01 Hz 83.5 / 84.6 / 85.2 /
+60.6 / 78.4%. Stima: per una tabella vera serve una produzione per opzione.
+
+### Produzione su Bouchet della pila (10 dicembre)
+
+Utente: "Prepara una produzione massiva muoni e gamma con l'opzione migliore per la pila ma senza bolla d'aria. La
+faccio lanciare a Donatella". Lastra di EJ-286 da 1 mm, pila col ventaglio su tutta l'altezza, specchio R 98% con un
+velo d'acqua (anche sui bordi della lastra), scintillazione prodotta a 1000 fotoni/MeV; 100 anni di muoni e 24 ore di
+gamma a righe, nomi `pila_muoni_1mm` e `pila_gamma_1mm` in `docker/bouchet_lastre.sh`, istruzioni in
+`docker/produzione_pila_bouchet.md`, ~650 ore di CPU (la pila gira ~2.6 volte piu' veloce della caramella). Riferimenti sul Mac con le stesse macro
+(`Analysis_lastra/mc_pila_bouchet_rif/`): muoni 188 fotoni per PMT per muone nell'acqua (la caramella d'alluminio 153),
+gamma 14803 eventi e 120126 fotoni per 1e6. Con la sorgente di fotoni: pila alta 98% bagnata 18.65% (asciutta 19.86%),
+caramella 98% bagnata 11.8%. Stima della tabella: ε = 23%, < 0.1 Hz 90.1%, < 0.01 Hz 84.1%.

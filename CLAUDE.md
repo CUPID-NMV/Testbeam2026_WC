@@ -77,6 +77,20 @@ fianchi, volumi d'aria da 0.1 mm) e fianchi della rastrematura avvolti in uno sp
 `src/SingleModuleDetectorEstremita.cc`. Il Cherenkov nell'acrilico ha `Origine` = 4 e la catena volume `Lastra` = 9;
 la catena ottica (`/wc/output/catenaFile`) ha in fondo le colonne `cer_wls_lastra`, `cer_abs_lastra`,
 `wls_pmt_lastra`, `wls_abs_lastra`; `N_Cerenkov_entrati` conta anche l'ingresso nelle lastre e nelle rastremature.
+
+Dal 10/12 (bilancio della guida, `Analysis_lastra/bilancio_guida.ipynb`, `bilancio_pila.ipynb`; tutto spento di serie,
+regressione bit per bit superata): `guida pila` (utente: "mettila nel MC") = N = 18/spessore strisce larghe 18 mm
+equidistanziate sul bordo, piegate solo attorno ad assi paralleli a y (niente torsione): una S nello spessore
+(`altezzaSPila`, mm, di serie 28) porta ognuna al suo strato, poi un ventaglio nel loro piano (profilo tagliato) le
+porta impilate sotto lo stesso PMT H13543; `ventaglioPila sopraS` (di serie) o `tutto` (ventaglio su tutta l'altezza,
+strati alternati pari/dispari perche' le strisce vicine non si compenetrino). `incartoStrisce specchio|teflon` e
+`riflettivitaTeflon` (di serie 0.97): incarto di fettine e strisce speculare o lambertiano, dietro il velo.
+`veloSpecchio aria|acqua` (cosa c'e' fra plastica e specchio), `rugosita` e `perditaRiflessione` (facce nude della
+lastra verso l'acqua), `rugositaFettine` (attenzione: in Geant4 rende lambertiano anche lo specchio). Ntupla `Destino`
+(`/wc/output/destinoFotoni true`, `src/DestinoFotoni.cc`): per ogni fotone nato nella plastica dove nasce e finisce, i
+tratti attraversati, la prima fettina/striscia. Sorgenti `gun_fotoni_lastra.mac`, `gun_fotoni_curva.mac` (fotoni con lo
+spettro dell'EJ-286 nella lastra) e `gun_muons_verticali_wc.mac`. Produzione su Bouchet della pila:
+`docker/produzione_pila_bouchet.md`.
 Binario di prova in `build-arm64-lastra/`. Risultati: `Analysis_lastra/` e il piano.
 
 ### WC sopra i tre pannelli del LNGS (`single_pan3`, ramo `pannelli`, 2026-10-30)

@@ -3,7 +3,8 @@
 
     python3 controlla_lastre.py <cartella> [<cartella> ...]
 
-Ogni cartella e' una produzione di bouchet_lastre.sh (prova_lastra_<nome> o lastra_<nome>): legge i pezzo_*.root che hanno
+Ogni cartella e' una produzione di bouchet_lastre.sh (prova_lastra_<nome> o lastra_<nome>, anche coi nomi della pila
+pila_muoni_1mm e pila_gamma_1mm): legge i pezzo_*.root che hanno
 il loro .ok e stampa
 - muoni: generati, frazione con traccia nell'acqua, fotoni arrivati a ciascun PMT per muone nell'acqua (tutti, e senza
   quelli di scintillazione della lastra, Origine 5), frazione di Origine 5;
@@ -28,11 +29,15 @@ RIF = {
     "muoni_2mm": "acqua 0.162; fotoni/PMT per muone nell'acqua senza Origine 5: 111 (con: non misurato, ~150-180)",
     "gamma_1mm": "eventi 14190 e fotoni 102900 per 1e6 gamma; Origine 5 0.50",
     "gamma_2mm": "senza scintillazione: eventi 11560 e fotoni 44780 per 1e6 gamma (con: di piu', non misurato)",
+    # pila (10/12): lastra 1 mm, pila col ventaglio su tutta l'altezza, specchio 98% con velo d'acqua; Mac con le stesse
+    # macro di bouchet_lastre.sh (Analysis_lastra/mc_pila_bouchet_rif)
+    "pila_muoni_1mm": "acqua 0.162; fotoni/PMT per muone nell'acqua 188 (senza Origine 5: 162); Origine 5 0.14 (3000 generati, 485 nell'acqua)",
+    "pila_gamma_1mm": "eventi 14803 e fotoni 120126 per 1e6 gamma; Origine 5 0.47 (1e6 generati)",
 }
 
 
 def controlla(cartella):
-    m = re.search(r"(muoni|gamma)_[12]mm", os.path.basename(os.path.normpath(cartella)))
+    m = re.search(r"(pila_)?(muoni|gamma)_[12]mm", os.path.basename(os.path.normpath(cartella)))
     nome = m.group(0) if m else "?"
     files = [f for f in sorted(glob.glob(os.path.join(cartella, "pezzo_*.root"))) if os.path.exists(f[:-5] + ".ok")]
     if not files:
@@ -46,7 +51,7 @@ def controlla(cartella):
         fo = u["Fotoni"].arrays(["EventID", "PMT_ID", "Origine"], library="np")
         e = u["Eventi"].arrays(["EventID", "TrackL_water_mm"], library="np")
         nfot += len(fo["EventID"]); nfot5 += int((fo["Origine"] == 5).sum()); nev += len(e["EventID"])
-        if nome.startswith("muoni") and len(e["EventID"]):
+        if "muoni" in nome and len(e["EventID"]):
             w = e["EventID"][e["TrackL_water_mm"] > 0].astype(int); muw += len(w)
             n = int(e["EventID"].max()) + 2
             for pm in (0, 1):
@@ -55,7 +60,7 @@ def controlla(cartella):
                 per_no5 += list(np.bincount(fo["EventID"][s & (fo["Origine"] != 5)].astype(int), minlength=n)[w])
     f5 = nfot5 / max(nfot, 1)
     print("%s (%s): %d pezzi finiti, %d generati" % (cartella, nome, len(files), gen))
-    if nome.startswith("muoni"):
+    if "muoni" in nome:
         print("   acqua %.3f (%d muoni); fotoni/PMT per muone nell'acqua %.0f (senza Origine 5: %.0f); Origine 5 %.2f" % (
             muw / max(gen, 1), muw, np.mean(per) if per else 0, np.mean(per_no5) if per_no5 else 0, f5))
     else:

@@ -60,6 +60,19 @@ private:
   G4double fRaggioFettine;   // raggio delle curve delle fettine in mm (0 = max(10 mm, 3 t))
   G4double fLargFettina;     // larghezza delle fettine in mm (18 di serie = una colonna; 9 = due colonne)
   G4String fGuida;           // rastrematura (di serie) | fascia (fascia-fotocatodo ideale) | fettine (costruite, PMT 18x18)
+                             // | pila (strisce da 18 mm impilate, senza torsione, PMT 18x18; 2026-12-10)
+  // Qualita' delle superfici della guida (2026-12-10, bilancio della guida; di serie tutto come prima)
+  G4double fRugosita;        // sigma_alpha in gradi delle facce nude verso l'acqua (lastra, curva; fettine e rastrematura
+                             // se non riflettenti), 0 = lisce come prima
+  G4double fRugositaFettine; // sigma_alpha in gradi delle facce delle fettine avvolte nello specchio (0 = lisce)
+  G4double fPerditaRifl;     // probabilita' di perdere il fotone a ogni urto sulle facce nude verso l'acqua (0 = niente)
+  G4String fVeloSpecchio;    // "aria" (di serie, come prima) | "acqua": cosa c'e' fra la plastica e lo specchio
+  // Guida a pila (/wc/lastra/guida pila, 2026-12-10)
+  G4double fAltSPila;        // altezza della S nello spessore in mm (di serie 28)
+  G4String fVentaglioPila;   // "sopraS" (di serie: ventaglio dopo la S) | "tutto" (ventaglio su tutta l'altezza, strati alternati)
+  // Incarto delle strisce (fettine o pila; 2026-12-10)
+  G4String fIncartoStrisce;  // "specchio" (di serie, come prima: speculare, R = /wc/lastra/riflettivita) | "teflon" (diffusore)
+  G4double fRiflTeflon;      // riflettivita' dell'incarto di Teflon (di serie 0.97)
   G4GenericMessenger* fMessLastra;
 };
 

@@ -2,6 +2,7 @@
 #include "G4AnalysisManager.hh"
 #include "G4Run.hh"
 #include "G4Threading.hh"
+#include "DestinoFotoni.hh"
 
 RunAction::RunAction() : G4UserRunAction() {
   auto am = G4AnalysisManager::Instance();
@@ -16,7 +17,7 @@ RunAction::RunAction() : G4UserRunAction() {
   am->CreateNtuple("Eventi", "Dati Evento");
   // --- evento e primario alla generazione ---
   am->CreateNtupleIColumn("EventID");              // 0  stesso EventID di "Fotoni"
-  am->CreateNtupleIColumn("SourceType");           // 1  0=e-, 1=gamma, 2=mu-
+  am->CreateNtupleIColumn("SourceType");           // 1  0=e-, 1=gamma, 2=mu-, 3=fotone ottico
   am->CreateNtupleDColumn("E_gen_MeV");            // 2  energia cinetica al vertice
   am->CreateNtupleDColumn("Vtx_X_mm");             // 3
   am->CreateNtupleDColumn("Vtx_Y_mm");             // 4
@@ -118,6 +119,8 @@ RunAction::RunAction() : G4UserRunAction() {
 RunAction::~RunAction() {}
 
 void RunAction::BeginOfRunAction(const G4Run*) {
+  // Ntuple 3 "Destino" solo con /wc/output/destinoFotoni true (DestinoFotoni.hh, 2026-12-10)
+  DestinoFotoni::CreaNtupla();
   G4AnalysisManager::Instance()->OpenFile();
 }
 

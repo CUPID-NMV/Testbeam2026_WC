@@ -1,0 +1,41 @@
+# =======================================================
+# SORGENTE: fotoni ottici con lo spettro d'emissione dell'EJ-286 (come in SingleModuleDetectorEstremita.cc, kEJ286:
+# 395-540 nm, picco 425 nm), direzioni isotrope, nati uniformi nella lastra piana sul fondo (volume Lastra_Fondo, entrambe le meta').
+# Per misurare il trasporto della guida di luce da solo (bilancio della guida, 2026-12-10): niente Cherenkov, niente
+# assorbimento del colorante; con /wc/output/destinoFotoni true l'ntupla "Destino" dice dove finisce ogni fotone.
+# Geometria single_estremita con /wc/lastra/posizione fondo. La scatola di generazione (z da -49.5 a -44.5 mm) contiene lastre fino a 5 mm.
+# La polarizzazione (casuale, perpendicolare alla direzione) la da' PrimaryGeneratorAction. Niente rate.
+# Da includere DOPO /run/initialize.
+# =======================================================
+/gps/particle opticalphoton
+/gps/pos/type Volume
+/gps/pos/shape Para
+/gps/pos/centre 0 0 -47 mm
+/gps/pos/halfx 425 mm
+/gps/pos/halfy 179 mm
+/gps/pos/halfz 2.5 mm
+/gps/pos/confine Lastra_Fondo
+/gps/ang/type iso
+/gps/ene/type Arb
+/gps/hist/type arb
+/gps/hist/point 2.296004e-06 0.0000
+/gps/hist/point 2.339324e-06 0.0156
+/gps/hist/point 2.384311e-06 0.0299
+/gps/hist/point 2.431063e-06 0.0432
+/gps/hist/point 2.479684e-06 0.0692
+/gps/hist/point 2.530290e-06 0.1063
+/gps/hist/point 2.583004e-06 0.1531
+/gps/hist/point 2.637962e-06 0.2446
+/gps/hist/point 2.695309e-06 0.3514
+/gps/hist/point 2.755204e-06 0.5045
+/gps/hist/point 2.817823e-06 0.6431
+/gps/hist/point 2.850211e-06 0.7543
+/gps/hist/point 2.883353e-06 0.9213
+/gps/hist/point 2.917275e-06 1.0000
+/gps/hist/point 2.952005e-06 0.9473
+/gps/hist/point 2.987571e-06 0.7628
+/gps/hist/point 3.024005e-06 0.5119
+/gps/hist/point 3.061338e-06 0.2270
+/gps/hist/point 3.099605e-06 0.0443
+/gps/hist/point 3.138840e-06 0.0000
+/gps/hist/inter Lin

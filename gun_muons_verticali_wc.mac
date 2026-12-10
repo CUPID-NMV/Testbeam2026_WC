@@ -1,0 +1,15 @@
+# =======================================================
+# SORGENTE: muoni verticali da 10 GeV, uniformi su tutta l'acqua del WC (960 x 360 mm), per i mini-MC del bilancio
+# della guida di luce (2026-12-10). Non e' un flusso fisico: niente rate.
+# Il piano e' a z = 100 mm, sopra il coperchio (z 50-60 mm); i muoni scendono lungo -z e attraversano coperchio, acqua,
+# lastra e fondo.
+# Da includere DOPO /run/initialize.
+# =======================================================
+/gps/particle mu-
+/gps/energy 10 GeV
+/gps/pos/type Plane
+/gps/pos/shape Rectangle
+/gps/pos/centre 0 0 100 mm
+/gps/pos/halfx 480 mm
+/gps/pos/halfy 180 mm
+/gps/direction 0 0 -1

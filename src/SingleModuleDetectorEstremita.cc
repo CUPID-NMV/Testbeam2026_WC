@@ -26,6 +26,7 @@
 // G4_PLASTIC_SC_VINYLTOLUENE, lo scintillatore dei pannelli). Con /wc/lastra/materiale bc480 | bc484 la lastra e' un WLS
 // in PVT di Luxium (n 1.58 / 1.59), di serie acrilico col bis-MSB.
 #include "SingleModuleDetector.hh"
+#include "DestinoFotoni.hh"
 
 #include "G4NistManager.hh"
 #include "G4Material.hh"
@@ -222,6 +223,27 @@ G4TessellatedSolid* Rastrematura(const G4String& nome, G4double xInt, G4double x
   s->SetSolidClosed(true);
   return s;
 }
+
+// Nastro a sezione rettangolare lungo una sequenza di stazioni (centro c, direzione della larghezza w, normale n alla
+// faccia larga): mezze dimensioni a (lungo w) e b (lungo n). Usato dalle fettine a caramella e dalla pila.
+struct Stazione { G4ThreeVector c, w, n; };
+G4TessellatedSolid* Nastro(const G4String& nome, const std::vector<Stazione>& st, G4double a, G4double b) {
+  auto* s = new G4TessellatedSolid(nome);
+  std::vector<std::array<G4ThreeVector, 4>> R;
+  for (const auto& q : st)
+    R.push_back({q.c - a*q.w - b*q.n, q.c + a*q.w - b*q.n, q.c + a*q.w + b*q.n, q.c - a*q.w + b*q.n});
+  s->AddFacet(new G4QuadrangularFacet(R[0][0], R[0][3], R[0][2], R[0][1], ABSOLUTE));
+  for (size_t j = 0; j + 1 < R.size(); ++j)
+    for (G4int k = 0; k < 4; ++k) {
+      const G4int k1 = (k + 1) % 4;
+      s->AddFacet(new G4TriangularFacet(R[j][k], R[j][k1], R[j + 1][k1], ABSOLUTE));
+      s->AddFacet(new G4TriangularFacet(R[j][k], R[j + 1][k1], R[j + 1][k], ABSOLUTE));
+    }
+  const size_t J = R.size() - 1;
+  s->AddFacet(new G4QuadrangularFacet(R[J][0], R[J][1], R[J][2], R[J][3], ABSOLUTE));
+  s->SetSolidClosed(true);
+  return s;
+}
 }  // namespace
 
 void SingleModuleDetector::CostruisciEstremita(G4LogicalVolume* logicWorld, G4LogicalVolume* logicWater,
@@ -245,10 +267,11 @@ void SingleModuleDetector::CostruisciEstremita(G4LogicalVolume* logicWorld, G4Lo
   const G4bool alForo = (fPosizione == "foro" || sulFondo);   // tratto verticale centrato sull'asse del foro
   const G4double xEst = alForo ? xPMT + t/2 : waterX - gioco, xInt = xEst - t, yMez = waterY - gioco;
   // con le fette (/wc/lastra/strisce > 0) la lastra sale fino alla fascia da 0.5 mm al pelo dell'acqua, senza rastrematura
-  if (fGuida != "rastrematura" && fGuida != "fascia" && fGuida != "fettine")
+  if (fGuida != "rastrematura" && fGuida != "fascia" && fGuida != "fettine" && fGuida != "pila")
     G4Exception("SingleModuleDetector", "LastraGuida", FatalException,
-                ("/wc/lastra/guida: rastrematura, fascia o fettine, non " + fGuida).c_str());
-  const G4bool fettine = (fGuida == "fettine");                            // fettine costruite, PMT 18 x 18 mm
+                ("/wc/lastra/guida: rastrematura, fascia, fettine o pila, non " + fGuida).c_str());
+  const G4bool pila = (fGuida == "pila");                                  // strisce impilate senza torsione (10/12)
+  const G4bool fettine = (fGuida == "fettine") || pila;                    // guida costruita a pezzi, PMT 18 x 18 mm
   const G4bool fette = !fettine && (fGuida == "fascia" || fStrisce > 0);   // fascia-fotocatodo ideale (prove prova7)
   if (fGuida == "fascia" && fStrisce <= 0)
     G4Exception("SingleModuleDetector", "LastraFascia", FatalException, "/wc/lastra/guida fascia vuole /wc/lastra/strisce > 0");
@@ -265,6 +288,18 @@ void SingleModuleDetector::CostruisciEstremita(G4LogicalVolume* logicWorld, G4Lo
     G4Exception("SingleModuleDetector", "LastraRiflettivita", FatalException, "/wc/lastra/riflettivita fra 0 e 1");
   if (fAssPicco <= 0)
     G4Exception("SingleModuleDetector", "LastraAssorbimento", FatalException, "/wc/lastra/assorbimentoPicco deve essere > 0");
+  if (fVeloSpecchio != "aria" && fVeloSpecchio != "acqua")
+    G4Exception("SingleModuleDetector", "LastraVelo", FatalException,
+                ("/wc/lastra/veloSpecchio: aria o acqua, non " + fVeloSpecchio).c_str());
+  if (fIncartoStrisce != "specchio" && fIncartoStrisce != "teflon")
+    G4Exception("SingleModuleDetector", "LastraIncarto", FatalException,
+                ("/wc/lastra/incartoStrisce: specchio o teflon, non " + fIncartoStrisce).c_str());
+  if (fIncartoStrisce == "teflon" && (!fRiflettente || fRiflTeflon < 0 || fRiflTeflon > 1))
+    G4Exception("SingleModuleDetector", "LastraTeflon", FatalException,
+                "/wc/lastra/incartoStrisce teflon vuole /wc/lastra/riflettente true e riflettivitaTeflon fra 0 e 1");
+  if (fRugosita < 0 || fRugositaFettine < 0 || fPerditaRifl < 0 || fPerditaRifl >= 1)
+    G4Exception("SingleModuleDetector", "LastraSuperfici", FatalException,
+                "/wc/lastra/rugosita e rugositaFettine >= 0, perditaRiflessione fra 0 e 1");
 
   // --- materiali ---
   // lastra (e rastrematura, se WLS): acrilico col bis-MSB, oppure i WLS in PVT di Luxium BC-480 / BC-484 (2026-12-04,
@@ -410,8 +445,9 @@ void SingleModuleDetector::CostruisciEstremita(G4LogicalVolume* logicWorld, G4Lo
   const G4double wF = aFin / nCol;
   G4int nFet = 0;
   std::vector<G4double> yFet;                      // centri delle fettine sul bordo alto (per lo specchio fra le fettine)
+  G4double wBase = wF;                             // larghezza delle fettine (o delle strisce) sul bordo alto
   std::vector<G4VPhysicalVolume*> pFet[2];
-  if (fettine) {
+  if (fettine && !pila) {
     const G4int nPerCol = std::max(1, (G4int)std::floor(aFin / t + 1e-6));
     nFet = nCol * nPerCol;
     const G4double ts = t - 0.02*mm, xPl = xEst - t/2, z0 = zRastr, zTop = zAlto;
@@ -485,29 +521,12 @@ void SingleModuleDetector::CostruisciEstremita(G4LogicalVolume* logicWorld, G4Lo
       }
       return p;
     };
-    struct Stazione { G4ThreeVector c, w, n; };
-    auto nastro = [&](const G4String& nome, const std::vector<Stazione>& st) {
-      auto* s = new G4TessellatedSolid(nome);
-      const G4double a = wF/2 - 0.01*mm, b = ts/2;
-      std::vector<std::array<G4ThreeVector, 4>> R;
-      for (const auto& q : st)
-        R.push_back({q.c - a*q.w - b*q.n, q.c + a*q.w - b*q.n, q.c + a*q.w + b*q.n, q.c - a*q.w + b*q.n});
-      s->AddFacet(new G4QuadrangularFacet(R[0][0], R[0][3], R[0][2], R[0][1], ABSOLUTE));
-      for (size_t j = 0; j + 1 < R.size(); ++j)
-        for (G4int k = 0; k < 4; ++k) {
-          const G4int k1 = (k + 1) % 4;
-          s->AddFacet(new G4TriangularFacet(R[j][k], R[j][k1], R[j + 1][k1], ABSOLUTE));
-          s->AddFacet(new G4TriangularFacet(R[j][k], R[j + 1][k1], R[j + 1][k], ABSOLUTE));
-        }
-      const size_t J = R.size() - 1;
-      s->AddFacet(new G4QuadrangularFacet(R[J][0], R[J][1], R[J][2], R[J][3], ABSOLUTE));
-      s->SetSolidClosed(true);
-      return s;
-    };
     const G4ThreeVector ex(1, 0, 0), ey(0, 1, 0), ez(0, 0, 1);
+    std::vector<G4double> zTors(nFet);               // fine della torsione di ogni fettina (per DestinoFotoni)
     for (G4int i = 0; i < nFet; ++i) {
       G4double lt = 0;
       const std::vector<Punto> p = percorso(i, lt);
+      zTors[i] = z0 + lt;
       const G4double sgn = yFet[i] < 0 ? -1. : 1.;
       std::vector<Stazione> st;
       // 1. torsione di 90 gradi salendo diritta da z0 a z0 + lt: w da y a x, n = T x w
@@ -523,20 +542,84 @@ void SingleModuleDetector::CostruisciEstremita(G4LogicalVolume* logicWorld, G4Lo
         const G4ThreeVector T(0, sgn*q.ty, q.tz);
         st.push_back({G4ThreeVector(xCol[i], sgn*q.y, q.z), ex, T.cross(ex)});
       }
-      auto* lF = new G4LogicalVolume(nastro("Fetta_" + std::to_string(i), st), acrWLS, "FettaLogic_" + std::to_string(i));
+      auto* lF = new G4LogicalVolume(Nastro("Fetta_" + std::to_string(i), st, wF/2 - 0.01*mm, ts/2), acrWLS,
+                                     "FettaLogic_" + std::to_string(i));
       lF->SetVisAttributes(visLastra);
       pFet[0].push_back(new G4PVPlacement(G4Transform3D(), lF, "Lastra_Fetta_" + std::to_string(i) + "_R", logicWater, false, 0, true));
       pFet[1].push_back(new G4PVPlacement(specchio, lF, "Lastra_Fetta_" + std::to_string(i) + "_L", logicWater, false, 1, true));
     }
+    DestinoFotoni::RegistraFettine(zTors, yc);
     G4cout << "[lastra] fettine a caramella: " << nFet << " da " << wF/mm << " x " << t/mm << " mm per lato in " << nCol
            << " colonne, equidistanziate sul bordo (passo " << 2*yMez/nFet/mm << " mm), torsione di 90 gradi in " << ltS/mm
            << "-" << (zTop - z0)/mm << " mm, curve di piatto (raggi >= " << std::min(rMin, R1n)/mm << " mm), quadrato "
            << nPerCol*t/mm << " x 18 mm sotto il PMT H13543 sul coperchio" << G4endl;
   }
 
+  // --- guida "a pila" (/wc/lastra/guida pila; 2026-12-10, utente: "mettila nel MC e fai i test che abbiamo fatto questa
+  // mattina anche per la pila e confrontiamo i risultati"). N = floor(18/t) strisce larghe 18 mm (la finestra
+  // dell'H13543), equidistanziate sul bordo alto (centri y_i = -Y + (i + 1/2) 2Y/N), dello stesso materiale WLS della
+  // lastra, spesse t - 20 micron, avvolte nello stesso specchio delle fettine. Ognuna e' un profilo tagliato piatto e
+  // piegato solo attorno ad assi paralleli a y: la larghezza resta sempre lungo y, niente torsione.
+  //  1. S nello spessore (lungo x) da z0 a z0 + hS (/wc/lastra/altezzaSPila): la striscia va al suo strato x_k della
+  //     pila (passo t, centrata sull'asse del PMT);
+  //  2. ventaglio nel suo piano (profilo tagliato) da z_v al pelo dell'acqua: il centro va da y_i a 0.
+  // Profili 3u^2 - 2u^3 (pendenza nulla agli estremi). /wc/lastra/ventaglioPila sopraS (di serie): z_v = z0 + hS e
+  // strato k = i; tutto: z_v = z0 (ventaglio su tutta l'altezza, sovrapposto alla S) e strati alternati (prima le strisce
+  // pari, poi le dispari), perche' due strisce vicine sul bordo si avvicinano in y prima che la S le abbia separate in x.
+  // In cima N strati da t x 18 mm = il quadrato 18 x 18 sotto il blocchetto. Per DestinoFotoni: "torsione" = la S
+  // (z < z0 + hS), "curve e corsie" = |y| > 9 mm sopra la S, "convergenza" = |y| <= 9 mm sopra la S.
+  if (pila) {
+    const G4bool tutto = (fVentaglioPila == "tutto");
+    if (fVentaglioPila != "sopraS" && !tutto)
+      G4Exception("SingleModuleDetector", "PilaVentaglio", FatalException,
+                  ("/wc/lastra/ventaglioPila: sopraS o tutto, non " + fVentaglioPila).c_str());
+    nFet = std::max(1, (G4int)std::floor(aFin / t + 1e-6));
+    wBase = aFin;
+    const G4double ts = t - 0.02*mm, xPl = xEst - t/2, z0 = zRastr, zTop = zAlto, hS = fAltSPila*mm;
+    if (hS < 5*mm || hS > zTop - z0 - 10*mm)
+      G4Exception("SingleModuleDetector", "PilaAltezzaS", FatalException,
+                  "/wc/lastra/altezzaSPila: almeno 5 mm, e almeno 10 mm sotto il pelo dell'acqua");
+    const G4double zv = tutto ? z0 : z0 + hS;
+    std::vector<G4double> xStr(nFet);
+    for (G4int i = 0; i < nFet; ++i) {
+      yFet.push_back(-yMez + (i + 0.5) * 2*yMez / nFet);
+      const G4int k = !tutto ? i : (i % 2 == 0 ? i / 2 : (nFet + 1) / 2 + i / 2);
+      xStr[i] = xPMT + (k - 0.5*(nFet - 1)) * t;
+    }
+    auto s3 = [](G4double u) { u = std::min(1.0, std::max(0.0, u)); return u*u*(3 - 2*u); };
+    auto d3 = [](G4double u) { return (u <= 0 || u >= 1) ? 0.0 : 6*u*(1 - u); };
+    const G4ThreeVector ey(0, 1, 0);
+    const G4int nSt = std::max(16, (G4int)std::ceil((zTop - z0) / (0.25*mm)));   // stazioni ogni ~0.25 mm
+    for (G4int i = 0; i < nFet; ++i) {
+      std::vector<Stazione> st;
+      for (G4int k = 0; k <= nSt; ++k) {
+        const G4double z = z0 + (zTop - z0) * k / nSt;
+        const G4double uS = (z - z0) / hS, uV = (z - zv) / (zTop - zv);
+        const G4double x = xPl + (xStr[i] - xPl) * s3(uS), y = yFet[i] * (1 - s3(uV));
+        const G4double dx = (xStr[i] - xPl) * d3(uS) / hS, dy = -yFet[i] * d3(uV) / (zTop - zv);
+        const G4ThreeVector T = G4ThreeVector(dx, dy, 1).unit();
+        // n = T x y (come le fettine, n = T x w: terna (w, n, T) destrorsa, faccette orientate verso l'esterno);
+        // la faccia larga contiene sempre la direzione y
+        st.push_back({G4ThreeVector(x, y, z), ey, T.cross(ey).unit()});
+      }
+      auto* lF = new G4LogicalVolume(Nastro("Fetta_" + std::to_string(i), st, aFin/2 - 0.01*mm, ts/2), acrWLS,
+                                     "FettaLogic_" + std::to_string(i));
+      lF->SetVisAttributes(visLastra);
+      pFet[0].push_back(new G4PVPlacement(G4Transform3D(), lF, "Lastra_Fetta_" + std::to_string(i) + "_R", logicWater, false, 0, true));
+      pFet[1].push_back(new G4PVPlacement(specchio, lF, "Lastra_Fetta_" + std::to_string(i) + "_L", logicWater, false, 1, true));
+    }
+    DestinoFotoni::RegistraFettine(std::vector<G4double>(nFet, z0 + hS), aFin/2);
+    G4cout << "[lastra] guida a pila: " << nFet << " strisce da " << aFin/mm << " x " << t/mm << " mm per lato (passo "
+           << 2*yMez/nFet/mm << " mm), S nello spessore in " << hS/mm << " mm, ventaglio nel piano da z = " << zv/mm
+           << " a " << zTop/mm << " mm" << (tutto ? " (su tutta l'altezza, strati alternati)" : " (sopra la S)")
+           << ", impilate in " << nFet*t/mm << " x 18 mm sotto il PMT H13543 sul coperchio" << G4endl;
+  }
+
   // --- specchio su bordi e rastrematura (/wc/lastra/riflettente) ---
   if (fRiflettente) {
-    G4double eS[] = {1.5*eV, 5.0*eV}, rS[] = {fRiflBordi, fRiflBordi}, nAria[] = {1.0, 1.0}, uno[] = {1.0, 1.0}, zero[] = {0.0, 0.0};
+    // velo fra plastica e specchio: aria (di serie) o acqua (/wc/lastra/veloSpecchio acqua, avvolgimento bagnato, 2026-12-10)
+    const G4double nVelo = (fVeloSpecchio == "acqua") ? 1.333 : 1.0;
+    G4double eS[] = {1.5*eV, 5.0*eV}, rS[] = {fRiflBordi, fRiflBordi}, nAria[] = {nVelo, nVelo}, uno[] = {1.0, 1.0}, zero[] = {0.0, 0.0};
     // dall'acrilico: velo d'aria e poi lo specchio (polishedbackpainted). Con il modello unified una finitura diversa da
     // polished passa per la scelta del tipo di riflessione: tutto spike (speculare), se no sarebbe lambertiana.
     auto* dentro = new G4OpticalSurface("SpecchioLastraDentro", unified, polishedbackpainted, dielectric_dielectric, 0.);
@@ -597,7 +680,7 @@ void SingleModuleDetector::CostruisciEstremita(G4LogicalVolume* logicWorld, G4Lo
     if (fettine) {
       std::vector<std::pair<G4double, G4double>> tratti;
       G4double y0 = -yMez;
-      for (G4double yi : yFet) { tratti.push_back({y0, yi - wF/2 - 0.05*mm}); y0 = yi + wF/2 + 0.05*mm; }
+      for (G4double yi : yFet) { tratti.push_back({y0, yi - wBase/2 - 0.05*mm}); y0 = yi + wBase/2 + 0.05*mm; }
       tratti.push_back({y0, yMez});
       for (size_t k = 0; k < tratti.size(); ++k) {
         const G4double wb = tratti[k].second - tratti[k].first;
@@ -623,11 +706,48 @@ void SingleModuleDetector::CostruisciEstremita(G4LogicalVolume* logicWorld, G4Lo
                    pLastra[lato] ? pLastra[lato] : pCurva[lato], lato);
         }
     }
-    // fettine: tutto il contorno verso l'acqua (la base tocca la lastra o l'altro tratto, la cima il blocchetto)
+    // fettine: tutto il contorno verso l'acqua (la base tocca la lastra o l'altro tratto, la cima il blocchetto).
+    // Con /wc/lastra/rugositaFettine (2026-12-10) le facce sono ruvide: groundbackpainted, che in Geant4 rende anche lo
+    // specchio lambertiano (caso pessimistico, vedi il comando)
+    G4OpticalSurface* dentroFet = dentro;
+    if (fettine && fRugositaFettine > 0) {
+      dentroFet = new G4OpticalSurface("SpecchioFettineDentro", unified, groundbackpainted, dielectric_dielectric,
+                                       fRugositaFettine*deg);
+      auto* mptDF = new G4MaterialPropertiesTable();
+      mptDF->AddProperty("RINDEX", eS, nAria, 2); mptDF->AddProperty("REFLECTIVITY", eS, rS, 2);
+      mptDF->AddProperty("SPECULARLOBECONSTANT", eS, uno, 2); mptDF->AddProperty("SPECULARSPIKECONSTANT", eS, zero, 2);
+      mptDF->AddProperty("BACKSCATTERCONSTANT", eS, zero, 2);
+      dentroFet->SetMaterialPropertiesTable(mptDF);
+      G4cout << "[lastra] fettine ruvide: sigma_alpha " << fRugositaFettine << " gradi, specchio lambertiano" << G4endl;
+    }
+    // incarto di Teflon delle strisce (/wc/lastra/incartoStrisce teflon; 2026-12-10, utente: "procedi con il teflon"):
+    // lo stesso velo (aria o acqua) fra plastica e incarto, ma l'incarto e' un diffusore lambertiano con R =
+    // /wc/lastra/riflettivitaTeflon. groundbackpainted: in Geant4 la riflessione sull'incarto (backpaint) e' lambertiana;
+    // sigma_alpha = rugositaFettine (0 = facce lisce, e allora la riflessione totale sulla faccia resta speculare: tutto
+    // spike). Dall'acqua l'incarto e' Teflon bianco: groundfrontpainted, lambertiano con la stessa R.
+    G4OpticalSurface* fuoriFet = fuori;
+    if (fettine && fIncartoStrisce == "teflon") {
+      G4double rT[] = {fRiflTeflon, fRiflTeflon};
+      dentroFet = new G4OpticalSurface("TeflonStrisceDentro", unified, groundbackpainted, dielectric_dielectric,
+                                       fRugositaFettine*deg);
+      auto* mptT = new G4MaterialPropertiesTable();
+      mptT->AddProperty("RINDEX", eS, nAria, 2); mptT->AddProperty("REFLECTIVITY", eS, rT, 2);
+      mptT->AddProperty("SPECULARLOBECONSTANT", eS, fRugositaFettine > 0 ? uno : zero, 2);
+      mptT->AddProperty("SPECULARSPIKECONSTANT", eS, fRugositaFettine > 0 ? zero : uno, 2);
+      mptT->AddProperty("BACKSCATTERCONSTANT", eS, zero, 2);
+      dentroFet->SetMaterialPropertiesTable(mptT);
+      fuoriFet = new G4OpticalSurface("TeflonStrisceFuori", unified, groundfrontpainted, dielectric_dielectric);
+      auto* mptTF = new G4MaterialPropertiesTable();
+      mptTF->AddProperty("REFLECTIVITY", eS, rT, 2);
+      fuoriFet->SetMaterialPropertiesTable(mptTF);
+      G4cout << "[lastra] strisce incartate nel Teflon: diffusore lambertiano R " << fRiflTeflon << " dietro il velo ("
+             << fVeloSpecchio << "), facce " << (fRugositaFettine > 0 ? "ruvide" : "lisce") << G4endl;
+    }
+    if (fVeloSpecchio != "aria") G4cout << "[lastra] velo sotto lo specchio: " << fVeloSpecchio << " (n " << nVelo << ")" << G4endl;
     for (G4int lato = 0; lato < 2; ++lato)
       for (size_t k = 0; k < pFet[lato].size(); ++k) {
-        new G4LogicalBorderSurface(pFet[lato][k]->GetName() + "Dentro", pFet[lato][k], physWater, dentro);
-        new G4LogicalBorderSurface(pFet[lato][k]->GetName() + "Fuori", physWater, pFet[lato][k], fuori);
+        new G4LogicalBorderSurface(pFet[lato][k]->GetName() + "Dentro", pFet[lato][k], physWater, dentroFet);
+        new G4LogicalBorderSurface(pFet[lato][k]->GetName() + "Fuori", physWater, pFet[lato][k], fuoriFet);
       }
     // fianchi della rastrematura (tutto il contorno verso l'acqua: la base tocca la lastra, la cima la bacchetta)
     for (G4int lato = 0; lato < 2 && !fette && !fettine; ++lato) {
@@ -635,6 +755,37 @@ void SingleModuleDetector::CostruisciEstremita(G4LogicalVolume* logicWorld, G4Lo
       new G4LogicalBorderSurface("RastrematuraDentro" + suff, pRastr[lato], physWater, dentro);
       new G4LogicalBorderSurface("RastrematuraFuori" + suff, physWater, pRastr[lato], fuori);
     }
+  }
+
+  // --- facce nude verso l'acqua: rugosita' e perdita a ogni urto (/wc/lastra/rugosita, perditaRiflessione; 2026-12-10,
+  // bilancio della guida). Senza i due comandi nessuna superficie: le facce restano lisce e perfette come prima.
+  if (fRugosita > 0 || fPerditaRifl > 0) {
+    auto* facce = new G4OpticalSurface("FacceLastraAcqua", unified, fRugosita > 0 ? ground : polished,
+                                       dielectric_dielectric, fRugosita*deg);
+    G4double eF[] = {1.5*eV, 5.0*eV}, rF[] = {1.0 - fPerditaRifl, 1.0 - fPerditaRifl}, unoF[] = {1.0, 1.0},
+             zeroF[] = {0.0, 0.0};
+    auto* mptFa = new G4MaterialPropertiesTable();
+    // REFLECTIVITY < 1 su una superficie dielettrica: assorbito con probabilita' 1 - R a ogni urto, se no Fresnel o
+    // riflessione totale; riflessioni sulla microfaccetta (lobo speculare), non lambertiane
+    mptFa->AddProperty("REFLECTIVITY", eF, rF, 2);
+    mptFa->AddProperty("SPECULARLOBECONSTANT", eF, unoF, 2); mptFa->AddProperty("SPECULARSPIKECONSTANT", eF, zeroF, 2);
+    mptFa->AddProperty("BACKSCATTERCONSTANT", eF, zeroF, 2);
+    facce->SetMaterialPropertiesTable(mptFa);
+    std::vector<G4VPhysicalVolume*> nude = {pLastra[0], pLastra[1], pFondo, pCurva[0], pCurva[1]};
+    if (!fRiflettente)
+      for (G4int lato = 0; lato < 2; ++lato) {
+        nude.push_back(pRastr[lato]);
+        nude.insert(nude.end(), pFet[lato].begin(), pFet[lato].end());
+      }
+    G4int nb = 0;
+    for (G4VPhysicalVolume* pv : nude) {
+      if (!pv) continue;
+      new G4LogicalBorderSurface("FacceDentro_" + pv->GetName(), pv, physWater, facce);
+      new G4LogicalBorderSurface("FacceFuori_" + pv->GetName(), physWater, pv, facce);
+      ++nb;
+    }
+    G4cout << "[lastra] facce nude verso l'acqua (" << nb << " volumi): rugosita' " << fRugosita
+           << " gradi, perdita a ogni urto " << fPerditaRifl << G4endl;
   }
 
   if (fette) return;   // il fotocatodo e' la fascia delle fettine

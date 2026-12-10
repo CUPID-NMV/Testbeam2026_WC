@@ -35,7 +35,8 @@
 SingleModuleDetector::SingleModuleDetector(G4bool pannelli, G4bool estremita)
 : G4VUserDetectorConstruction(), fPannelli(pannelli), fEstremita(estremita), fRiflettore("teflon"), fRaccordo(false), fScalaR(1.0), fScalaAbsAcqua(1.0), fAssClad(0.0), fMessenger(nullptr),
   fSpessore(2.0), fAltRastr(50.0), fAssPicco(0.45), fRastrWLS(true), fPosizione("foro"),
-  fRiflettente(false), fRiflBordi(0.90), fMateriale("acrilico"), fRaggioCurva(40.0), fStrisce(0.0), fScintLastra(0.0), fRaggioFettine(0.0), fLargFettina(18.0), fGuida("rastrematura"), fMessLastra(nullptr) {
+  fRiflettente(false), fRiflBordi(0.90), fMateriale("acrilico"), fRaggioCurva(40.0), fStrisce(0.0), fScintLastra(0.0), fRaggioFettine(0.0), fLargFettina(18.0), fGuida("rastrematura"),
+  fRugosita(0.0), fRugositaFettine(0.0), fPerditaRifl(0.0), fVeloSpecchio("aria"), fAltSPila(28.0), fVentaglioPila("sopraS"), fIncartoStrisce("specchio"), fRiflTeflon(0.97), fMessLastra(nullptr) {
   fMessenger = new G4GenericMessenger(this, "/wc/ottica/", "ottica del prototipo (prima di /run/initialize)");
   fMessenger->DeclareProperty("riflettore", fRiflettore,
       "rivestimento interno del serbatoio: teflon (lambertiano, R 0.97, come prima) o mylar_al (alluminio speculare verso l'acqua)");
@@ -87,7 +88,10 @@ SingleModuleDetector::SingleModuleDetector(G4bool pannelli, G4bool estremita)
         "rastrematura (di serie): sul cilindro da 8 mm, H10721; fascia: fascia-fotocatodo ideale larga /wc/lastra/strisce; "
         "fettine: N = 18/spessore fettine da 18 mm equidistanziate sul bordo, ruotate di 90 gradi e curvate di piatto "
         "(a caramella) fino a stare una accanto all'altra in 18 x 18 mm sotto un PMT H13543 allo stesso posto sul "
-        "coperchio (foro quadrato da 19 mm), nell'altezza della rastrematura");
+        "coperchio (foro quadrato da 19 mm), nell'altezza della rastrematura; pila (2026-12-10): N = 18/spessore strisce "
+        "da 18 mm equidistanziate sul bordo, senza torsione: una S nello spessore (/wc/lastra/altezzaSPila) le porta "
+        "ognuna al suo strato, poi un ventaglio nel loro piano (profilo tagliato) le porta al centro, impilate in "
+        "18 x 18 mm sotto lo stesso PMT H13543");
     // 2026-12-04 sera, utente: "mettiamo il riflettente su bordi e rastrematura"
     fMessLastra->DeclareProperty("riflettente", fRiflettente,
         "true: bordi della lastra (fondo e fianchi) e fianchi della rastrematura avvolti in uno specchio con un velo "
@@ -97,6 +101,35 @@ SingleModuleDetector::SingleModuleDetector(G4bool pannelli, G4bool estremita)
     fMessLastra->DeclareProperty("materiale", fMateriale,
         "materiale WLS della lastra: acrilico (bis-MSB, di serie), bc480 o bc484 (PVT di Luxium, n 1.58/1.59; "
         "spettri del datasheet, del BC-480 supposti), ej286 (PVT di Eljen, n 1.58). Senza scintillazione");
+    // 2026-12-10, bilancio della guida (utente: "ok" alla lista delle modifiche): qualita' delle superfici
+    fMessLastra->DeclareProperty("rugosita", fRugosita,
+        "rugosita' delle facce nude verso l'acqua (lastra piana, curva, tratto verticale; fettine e rastrematura se non "
+        "c'e' /wc/lastra/riflettente), sigma_alpha in gradi del modello unified (microfaccette, riflessioni speculari "
+        "sulla microfaccetta). Di serie 0 = lisce come prima");
+    fMessLastra->DeclareProperty("rugositaFettine", fRugositaFettine,
+        "rugosita' delle facce delle fettine avvolte nello specchio (con /wc/lastra/riflettente), sigma_alpha in gradi. "
+        "ATTENZIONE: in Geant4 una superficie ruvida con lo specchio dietro (groundbackpainted) rende diffuso "
+        "(lambertiano) anche lo specchio: e' un caso pessimistico. Di serie 0 = lisce, specchio speculare come prima");
+    fMessLastra->DeclareProperty("perditaRiflessione", fPerditaRifl,
+        "probabilita' di perdere il fotone a ogni urto sulle facce nude verso l'acqua (stesse facce di "
+        "/wc/lastra/rugosita; REFLECTIVITY = 1 - p della superficie dielettrica), es. 0.0005, 0.001, 0.005. Di serie 0");
+    // 2026-12-10, utente: "mettila nel MC e fai i test che abbiamo fatto questa mattina anche per la pila"
+    fMessLastra->DeclareProperty("altezzaSPila", fAltSPila,
+        "guida a pila: altezza in mm della S nello spessore con cui ogni striscia va al suo strato (di serie 28)");
+    fMessLastra->DeclareProperty("ventaglioPila", fVentaglioPila,
+        "guida a pila: sopraS (di serie: il ventaglio nel piano comincia dove finisce la S, strati nell'ordine delle "
+        "strisce) o tutto (ventaglio su tutta l'altezza, sovrapposto alla S; strati alternati, prima le strisce pari "
+        "poi le dispari, perche' due strisce vicine sul bordo si avvicinano in y prima che la S le separi in x)");
+    // 2026-12-10, utente: "procedi con il teflon"
+    fMessLastra->DeclareProperty("incartoStrisce", fIncartoStrisce,
+        "incarto delle fettine o delle strisce della pila (con /wc/lastra/riflettente): specchio (di serie, come prima: "
+        "speculare, R = /wc/lastra/riflettivita) o teflon (diffusore lambertiano, R = /wc/lastra/riflettivitaTeflon). "
+        "In tutti e due i casi fra plastica e incarto c'e' il velo di /wc/lastra/veloSpecchio");
+    fMessLastra->DeclareProperty("riflettivitaTeflon", fRiflTeflon,
+        "riflettivita' dell'incarto di Teflon delle strisce (di serie 0.97, come il rivestimento della tanica a 450 nm)");
+    fMessLastra->DeclareProperty("veloSpecchio", fVeloSpecchio,
+        "cosa c'e' fra la plastica e lo specchio di bordi, rastrematura e fettine (con /wc/lastra/riflettente): aria (di "
+        "serie, come prima: riflessione totale contro l'aria) o acqua (avvolgimento bagnato: n 1.333)");
   }
 }
 
@@ -256,8 +289,8 @@ G4VPhysicalVolume* SingleModuleDetector::Construct() {
   G4VSolid* solidTank = new G4Box("BaseTankBox", tankX, tankY, tankZ);
   // col raccordo il foro nel coperchio e' quello del tubo di PMMA (diametro esterno 10 mm); in single_estremita lo
   // stesso foro, con dentro la bacchetta di PMMA da 8 mm
-  // con le fettine (PMT H13543, 18 x 18 mm) il foro e' quadrato, 19 x 19 mm
-  G4VSolid* subHole = (fEstremita && fGuida == "fettine")
+  // con le fettine o la pila (PMT H13543, 18 x 18 mm) il foro e' quadrato, 19 x 19 mm
+  G4VSolid* subHole = (fEstremita && (fGuida == "fettine" || fGuida == "pila"))
       ? static_cast<G4VSolid*>(new G4Box("SubHole", 9.5*mm, 9.5*mm, 5.0*mm))
       : static_cast<G4VSolid*>(new G4Tubs("SubHole", 0, (fRaccordo || fEstremita ? 5.0 : 3.8)*mm, 5.0*mm, 0, 360*deg));
   G4ThreeVector holePosR( X_PMT, 0, 55.0*mm);

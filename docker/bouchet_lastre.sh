@@ -18,10 +18,19 @@
 # GEOMETRIA=single_estremita, MAC_EXTRA (la lastra), MAC_DOPO (il piano dei
 # muoni) e RATE. Istruzioni: docker/produzione_lastre_bouchet.md.
 #
+# Dal 10/12 anche la guida "a pila" (utente: "Preparara una produzione massiva
+# muoni e gamma con l'opzione migliore per la pila ma senza bolla d'aria"):
+# nomi pila_muoni_1mm e pila_gamma_1mm, stessa statistica; lastra da 1 mm con
+# la pila col ventaglio su tutta l'altezza (/wc/lastra/guida pila,
+# ventaglioPila tutto), specchio R 98% con un velo d'ACQUA al posto dell'aria
+# (veloSpecchio acqua, anche sui bordi della lastra). Istruzioni:
+# docker/produzione_pila_bouchet.md.
+#
 # Uso, sul nodo di login, con bash (NON con sbatch):
-#   SIF=<immagine .sif> BASE_OUT=<cartella> bash bouchet_lastre.sh prova
+#   SIF=<immagine .sif> BASE_OUT=<cartella> bash bouchet_lastre.sh prova [nomi...]
 #   SIF=<immagine .sif> BASE_OUT=<cartella> bash bouchet_lastre.sh produzione [nomi...]
-#     nomi: muoni_1mm muoni_2mm gamma_1mm gamma_2mm (di serie tutti e quattro)
+#     nomi: muoni_1mm muoni_2mm gamma_1mm gamma_2mm (di serie questi quattro),
+#           pila_muoni_1mm pila_gamma_1mm (la pila: solo se nominati)
 #   prova: per ogni nome 2 pezzi piccoli (muoni 10 giorni = 553, gamma 0.004 h
 #          = 199181) in BASE_OUT/prova_<nome>; poi docker/controlla_lastre.py
 #   Rilanciando lo stesso comando si rifanno solo i pezzi senza .ok.
@@ -61,13 +70,36 @@ lastra() {   # righe di macro prima di /run/initialize per lo spessore $1 (mm)
     "/wc/output/photonOrigin true"
 }
 
+lastra_pila() {   # la pila (10/12): righe di macro prima di /run/initialize per lo spessore $1 (mm)
+  printf '%s\n' \
+    "/wc/ottica/riflettore teflon" \
+    "/wc/lastra/spessore $1" \
+    "/wc/lastra/posizione fondo" \
+    "/wc/lastra/riflettente true" \
+    "/wc/lastra/riflettivita 0.98" \
+    "/wc/lastra/veloSpecchio acqua" \
+    "/wc/lastra/incartoStrisce specchio" \
+    "/wc/lastra/materiale ej286" \
+    "/wc/lastra/strisce 0" \
+    "/wc/lastra/guida pila" \
+    "/wc/lastra/ventaglioPila tutto" \
+    "/wc/lastra/altezzaSPila 28" \
+    "/wc/lastra/raggioCurva 15" \
+    "/wc/lastra/altezzaRastrematura 0" \
+    "/wc/lastra/scintillazione 1000" \
+    "/wc/output/photonOrigin true"
+}
+
 for nome in $NOMI; do
+  CONF=lastra
   case "$nome" in
     muoni_1mm) SORG=muoni; T=1; SEMI=40 ;;
     muoni_2mm) SORG=muoni; T=2; SEMI=41 ;;
     gamma_1mm) SORG=gamma; T=1; SEMI=42 ;;
     gamma_2mm) SORG=gamma; T=2; SEMI=43 ;;
-    *) echo "nome sconosciuto: $nome (muoni_1mm muoni_2mm gamma_1mm gamma_2mm)"; exit 1 ;;
+    pila_muoni_1mm) SORG=muoni; T=1; SEMI=44; CONF=lastra_pila ;;
+    pila_gamma_1mm) SORG=gamma; T=1; SEMI=45; CONF=lastra_pila ;;
+    *) echo "nome sconosciuto: $nome (muoni_1mm muoni_2mm gamma_1mm gamma_2mm pila_muoni_1mm pila_gamma_1mm)"; exit 1 ;;
   esac
   if [ "$SORG" = "muoni" ]; then
     RATE=$RATE_MUONI; MAC_DOPO=$PIANO_WC; MACRO_GAMMA=""
@@ -81,9 +113,9 @@ for nome in $NOMI; do
     produzione) OUT=$BASE_OUT/lastra_$nome ;;
     *) echo "modo sconosciuto: $MODO (prova o produzione)"; exit 1 ;;
   esac
-  echo "== $nome: $SORG, lastra $T mm, $ORE ore, pezzi da $PEZZO, semi $SEMI -> $OUT"
+  echo "== $nome: $SORG, $CONF $T mm, $ORE ore, pezzi da $PEZZO, semi $SEMI -> $OUT"
   SIF=$SIF OUT=$OUT GEOMETRIA=single_estremita SEMI=$SEMI RATE=$RATE \
-    MAC_EXTRA="$(lastra $T)" MAC_DOPO="$MAC_DOPO" MACRO_GAMMA="$MACRO_GAMMA" \
+    MAC_EXTRA="$($CONF $T)" MAC_DOPO="$MAC_DOPO" MACRO_GAMMA="$MACRO_GAMMA" \
     MAXPAR=${MAXPAR:-100} SBATCH_EXTRA="${SBATCH_EXTRA:-}" \
     bash "$PRODUCI" "$SORG" "$ORE" "$PEZZO"
 done

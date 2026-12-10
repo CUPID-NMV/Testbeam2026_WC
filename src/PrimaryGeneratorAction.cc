@@ -3,6 +3,11 @@
 #include "G4GeneralParticleSource.hh"
 #include "G4EventManager.hh"
 #include "G4Event.hh"
+#include "G4PrimaryVertex.hh"
+#include "G4PrimaryParticle.hh"
+#include "G4OpticalPhoton.hh"
+#include "Randomize.hh"
+#include "G4PhysicalConstants.hh"
 
 PrimaryGeneratorAction::PrimaryGeneratorAction()
 : G4VUserPrimaryGeneratorAction(), fGPS(nullptr)
@@ -24,6 +29,7 @@ void PrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
     if      (pname == "e-"  || pname == "e+")           srcType = 0;
     else if (pname == "gamma")                           srcType = 1;
     else if (pname == "mu-" || pname == "mu+")           srcType = 2;
+    else if (pname == "opticalphoton")                   srcType = 3;
   }
 
   auto* ea = static_cast<EventAction*>(
@@ -31,4 +37,15 @@ void PrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
   if (ea) ea->SetSourceType(srcType);
 
   fGPS->GeneratePrimaryVertex(anEvent);
+
+  // Fotoni ottici primari (gun_fotoni_*.mac, 2026-12-10): il GPS li lascia senza polarizzazione; se ne da' una casuale,
+  // perpendicolare alla direzione. Solo per i fotoni ottici: le altre sorgenti non usano numeri casuali in piu'.
+  for (G4int iv = 0; iv < anEvent->GetNumberOfPrimaryVertex(); ++iv)
+    for (G4PrimaryParticle* pp = anEvent->GetPrimaryVertex(iv)->GetPrimary(); pp; pp = pp->GetNext()) {
+      if (pp->GetG4code() != G4OpticalPhoton::Definition() || pp->GetPolarization().mag2() > 0.5) continue;
+      const G4ThreeVector d = pp->GetMomentumDirection();
+      const G4ThreeVector e1 = d.orthogonal().unit(), e2 = d.cross(e1);
+      const G4double phi = twopi * G4UniformRand();
+      pp->SetPolarization(std::cos(phi) * e1 + std::sin(phi) * e2);
+    }
 }

@@ -7,6 +7,7 @@
 #include "G4GenericMessenger.hh"
 #include "OrigineFotone.hh"
 #include "CatenaOttica.hh"
+#include "DestinoFotoni.hh"
 
 namespace {
 G4bool gOnlyActive = false;
@@ -26,6 +27,7 @@ void EventAction::CreateCommands() {
       "nell'acrilico delle lastre di single_estremita, 5 scintillazione delle lastre) e, per la "
       "scintillazione, il ritardo di emissione (Ritardo_scint_ns). Di serie false (-1 e 0). Non cambia la fisica.");
   CatenaOttica::CreaComandi();   // /wc/output/catenaFile (2026-11-26, di serie spenta)
+  DestinoFotoni::CreaComandi();  // /wc/output/destinoFotoni (2026-12-10, di serie spento)
 }
 
 G4bool OrigineFotone::Attiva() { return gPhotonOrigin; }
@@ -37,6 +39,7 @@ void EventAction::BeginOfEventAction(const G4Event*) {
   fCountedPhotons.clear();
   fCountedPanelPhotons.clear();
   CatenaOttica::InizioEvento();
+  DestinoFotoni::InizioEvento();
   fEinit = 0.; fEdep = 0.; fTrackLength = 0.;
   fEdepFiber[0] = fEdepFiber[1] = fEdepFiber[2] = 0.;
   fNCerenkovProd = 0; fNCerenkovEntrati = 0;

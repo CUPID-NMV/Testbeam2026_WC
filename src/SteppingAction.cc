@@ -16,6 +16,7 @@
 #include "G4Material.hh"
 #include "OrigineFotone.hh"
 #include "CatenaOttica.hh"
+#include "DestinoFotoni.hh"
 
 namespace {
 // Il volume di un punto del passo per la catena (OrigineCatena::Volume)
@@ -151,6 +152,7 @@ void SteppingAction::UserSteppingAction(const G4Step* step) {
   // ===================================================
   if (track->GetDefinition() == G4OpticalPhoton::Definition()) {
     if (CatenaOttica::Attiva()) CatenaOttica::Passo(step);   // (2026-11-26, di serie spenta)
+    if (DestinoFotoni::Attivo()) DestinoFotoni::Passo(step); // (2026-12-10, di serie spento)
     auto prePoint  = step->GetPreStepPoint();
     auto postPoint = step->GetPostStepPoint();
     if (prePoint->GetPhysicalVolume() && postPoint->GetPhysicalVolume()) {
