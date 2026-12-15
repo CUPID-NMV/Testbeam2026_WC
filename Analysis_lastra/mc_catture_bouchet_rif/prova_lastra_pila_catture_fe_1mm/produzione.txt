@@ -1,0 +1,13 @@
+sorgente        gamma
+macro           gun_gammas_cattura_pareti_fe_wc.mac
+rate_Hz         0.0247 (dato con RATE)
+ore             240
+eventi_totali   21341
+pezzi           2 da 11000 (l'ultimo il resto)
+geometria       single_estremita, onlyActive
+ottica_pannelli false
+semi            base 50
+immagine        /private/tmp/claude-501/s/299444004402/scratchpad/finti/wcsim_finto.sif
+codice          72bb53a (Mac, build-arm64-lastra)
+sottomesso      2026-12-15 23:54
+macro_extra     /wc/ottica/riflettore teflon;/wc/lastra/spessore 1;/wc/lastra/posizione fondo;/wc/lastra/riflettente true;/wc/lastra/riflettivita 0.98;/wc/lastra/veloSpecchio acqua;/wc/lastra/incartoStrisce specchio;/wc/lastra/materiale ej286;/wc/lastra/strisce 0;/wc/lastra/guida pila;/wc/lastra/ventaglioPila tutto;/wc/lastra/altezzaSPila 28;/wc/lastra/raggioCurva 15;/wc/lastra/altezzaRastrematura 0;/wc/lastra/scintillazione 1000;/wc/output/photonOrigin true

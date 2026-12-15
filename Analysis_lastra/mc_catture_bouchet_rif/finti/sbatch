@@ -1,0 +1,8 @@
+#!/bin/bash
+# sbatch finto: esegue gli elementi dell'array sul Mac, in sottofondo
+arr=""; dir=.
+while [[ "$1" == --* ]]; do case "$1" in --array=*) arr=${1#--array=} ;; --chdir=*) dir=${1#--chdir=} ;; esac; shift; done
+r=${arr%%\%*}; a=${r%-*}; b=${r#*-}
+cd "$dir" || exit 1
+for k in $(seq $a $b); do SLURM_ARRAY_TASK_ID=$k nohup bash "$1" > "$dir/slurm_finto_$k.log" 2>&1 & done
+echo "Submitted batch job finto ($a-$b) in $dir"

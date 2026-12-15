@@ -107,7 +107,9 @@ muoni piu' piccolo e il suo rate: `MAC_DOPO` (righe di macro dopo quella della s
 `/gps/pos/halfx ...`) e `RATE` (eventi generati al secondo; con `MAC_DOPO` e' obbligatorio).
 `MACRO_MUONI` sceglie un'altra macro dei muoni. Le produzioni delle lastre (1 e 2 mm, 100 anni
 di muoni e 24 ore di gamma) hanno uno script loro, `docker/bouchet_lastre.sh`, con istruzioni in
-`docker/produzione_lastre_bouchet.md`; `docker/bouchet_compila.sh` compila un commit dentro
+`docker/produzione_lastre_bouchet.md`; lo stesso script fa la pila
+(`docker/produzione_pila_bouchet.md`) e i gamma di cattura di neutroni, 10 anni per sorgente
+(`docker/produzione_catture_bouchet.md`); `docker/bouchet_compila.sh` compila un commit dentro
 un'immagine esistente quando non c'e' Docker per costruirne una nuova, e
 `docker/controlla_lastre.py` confronta prove e produzioni coi numeri del Mac.
 

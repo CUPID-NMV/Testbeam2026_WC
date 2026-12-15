@@ -742,3 +742,18 @@ Con S = 0 i due spessori sono pari (91.0% a < 0.001 Hz); la scintillazione pesa 
 65.9% contro 52.7%): il 1 mm resta la scelta. Con ε = 23%: 1 mm 88.3 / 84.5 / 79.8%, 2 mm 86.7 / 81.5 / 74.5% (la stima
 della tabella delle guide, 87.8 / 83.5%, e' confermata). Somma A + B peggio della coincidenza (1 mm: 92.3 / 86.7 /
 78.4%). Catture delle pareti (dalla notte, 1 mm) 3-6% dei falsi con S = 100; tempo morto < 0.002% a 0.2 ms.
+
+### Pila su Bouchet (15 dicembre) e produzione delle catture (16 dicembre)
+
+La pila da 1 mm (specchio 98% con velo d'acqua) e' arrivata il 15/12 (`lastra_pila_{muoni,gamma}_1mm_unito.root`,
+commit 72bb53a) ed e' nella sezione 10 di `Analysis_lastra/produzione_bouchet.ipynb`: +24% di luce (55.7 contro 45.0 PE
+per PMT, S = 100), ma anche i gamma. MC ideale, A∩B, falsi < 0.1 / 0.01 / 0.001 Hz: pila 94.3 / 92.0 / 89.8%,
+caramella 94.1 / 91.2 / 88.4%; con ε = 23% pila 91.0 / 88.4 / 82.3%, caramella 88.4 / 84.6 / 79.9%. Con le 4 taniche
+vicine (sezione 10e, punto di lavoro): MC ideale 98.6% contro 98.5%, ε = 23% 96.2% contro 93.5%. Tempo morto
+trascurabile (al punto di lavoro < 0.01% per tanica con τ = 1 ms). La guida resta nella plastica della lastra: niente
+guida in PMMA (utente, 16/12).
+
+Gamma di cattura di neutroni (16/12): produzione su Bouchet preparata, 10 anni per sorgente (Fe e Si delle pareti,
+0.0247 Hz ciascuna) per caramella 1 e 2 mm e pila 1 mm, ~550-720 ore di CPU: `docker/bouchet_lastre.sh` (nomi
+`catture_{fe,si}_{1,2}mm`, `pila_catture_{fe,si}_1mm`), istruzioni `docker/produzione_catture_bouchet.md`, riferimenti
+del Mac in `docker/controlla_lastre.py`. Il MC non ha neutroni ne' cascate: un gamma per evento dalle righe.
