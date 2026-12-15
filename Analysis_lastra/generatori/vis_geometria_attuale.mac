@@ -1,0 +1,53 @@
+# Immagini della geometria della lastra in produzione (single_estremita, EJ-286 sul fondo, curva 15 mm, fettine a
+# caramella da 4.5 mm, raggi 10 mm, PMT H13543), senza GUI (driver TSG_OFFSCREEN). Uso (dalla cartella della build):
+#   sed -e "s|SPESSORE|1|g" -e "s|OUT|<cartella>|g" vis_geometria_attuale.mac > /tmp/v.mac && ./WCtestbeamSim single_estremita /tmp/v.mac
+/control/verbose 0
+/run/verbose 0
+/wc/ottica/riflettore teflon
+/wc/lastra/spessore SPESSORE
+/wc/lastra/posizione fondo
+/wc/lastra/riflettente true
+/wc/lastra/materiale ej286
+/wc/lastra/strisce 0
+/wc/lastra/guida fettine
+/wc/lastra/larghezzaFettina 4.5
+/wc/lastra/raggioCurva 15
+/wc/lastra/altezzaRastrematura 0
+/wc/lastra/raggioFettine 10
+/analysis/setFileName /tmp/vis_attuale_SPESSOREmm
+/run/initialize
+/vis/open TSG_OFFSCREEN
+/vis/tsg/offscreen/set/size 2200 1400
+/vis/tsg/offscreen/set/file OUT/geometria_attuale_SPESSOREmm_prospettiva.png
+/vis/drawVolume
+/vis/geometry/set/visibility World 0 false
+/vis/geometry/set/visibility WaterLogic 0 false
+/vis/geometry/set/visibility TankLogic 0 false
+/vis/viewer/set/style surface
+/vis/viewer/set/background white
+/vis/viewer/set/upVector 0 0 1
+/vis/viewer/set/viewpointVector -1.2 -1.0 0.8
+/vis/viewer/set/targetPoint 400 0 0 mm
+/vis/viewer/zoomTo 2.4
+/vis/viewer/flush
+/vis/tsg/offscreen/set/file OUT/geometria_attuale_SPESSOREmm_fronte.png
+/vis/viewer/set/viewpointVector 1 0 0
+/vis/viewer/set/targetPoint 440 0 0 mm
+/vis/viewer/zoomTo 2.3
+/vis/viewer/flush
+/vis/tsg/offscreen/set/file OUT/geometria_attuale_SPESSOREmm_lato.png
+/vis/viewer/set/viewpointVector 0 -1 0
+/vis/viewer/set/targetPoint 425 0 5 mm
+/vis/viewer/zoomTo 7
+/vis/viewer/flush
+/vis/tsg/offscreen/set/file OUT/geometria_attuale_SPESSOREmm_dettaglio.png
+/vis/viewer/set/viewpointVector -1.0 -1.4 0.6
+/vis/viewer/set/targetPoint 440 0 15 mm
+/vis/viewer/zoomTo 7
+/vis/viewer/flush
+/vis/tsg/offscreen/set/file OUT/geometria_attuale_SPESSOREmm_intera.png
+/vis/viewer/set/upVector 0 0 1
+/vis/viewer/set/viewpointVector -0.6 -1.0 0.9
+/vis/viewer/set/targetPoint 0 0 0 mm
+/vis/viewer/zoomTo 1.3
+/vis/viewer/flush

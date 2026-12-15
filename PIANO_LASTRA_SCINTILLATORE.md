@@ -723,3 +723,22 @@ gamma a righe, nomi `pila_muoni_1mm` e `pila_gamma_1mm` in `docker/bouchet_lastr
 (`Analysis_lastra/mc_pila_bouchet_rif/`): muoni 188 fotoni per PMT per muone nell'acqua (la caramella d'alluminio 153),
 gamma 14803 eventi e 120126 fotoni per 1e6. Con la sorgente di fotoni: pila alta 98% bagnata 18.65% (asciutta 19.86%),
 caramella 98% bagnata 11.8%. Stima della tabella: ε = 23%, < 0.1 Hz 90.1%, < 0.01 Hz 84.1%.
+
+### Produzione su Bouchet della caramella: risultati (11 dicembre)
+
+File uniti `lastra_{muoni,gamma}_{1,2}mm_unito.root` (commit f3dc099, caramella con alluminio 90% e velo d'aria, 100
+anni di muoni AGATA e 24 ore di gamma a righe per spessore; sul cloud in `nmv-data/WC/MC_LNGS/`), analisi in
+`Analysis_lastra/produzione_bouchet.ipynb` (generatore `generatori/crea_nb_produzione_bouchet.py`, conteggi per evento
+in `produzione_bouchet/cache/`). Riproduce la notte entro la statistica (1 mm, S = 100: 45.0 PE per PMT contro 44.6,
+gamma A∩B ≥ 7 0.0975 ± 0.0011 Hz contro 0.092 ± 0.005). MC ideale, A∩B, S = 100 fotoni/MeV:
+
+| falsi (gamma a righe) | 1 mm | 2 mm |
+|---|---|---|
+| < 0.1 Hz | ≥ 7 PE, 94.1% | ≥ 8 PE, 92.8% |
+| < 0.01 Hz | ≥ 11 PE, 91.2% | ≥ 11 PE, 90.4% |
+| < 0.001 Hz | ≥ 15 PE, 88.4% | ≥ 14 PE, 88.1% |
+
+Con S = 0 i due spessori sono pari (91.0% a < 0.001 Hz); la scintillazione pesa di piu' col 2 mm (S = 1000, < 0.01 Hz:
+65.9% contro 52.7%): il 1 mm resta la scelta. Con ε = 23%: 1 mm 88.3 / 84.5 / 79.8%, 2 mm 86.7 / 81.5 / 74.5% (la stima
+della tabella delle guide, 87.8 / 83.5%, e' confermata). Somma A + B peggio della coincidenza (1 mm: 92.3 / 86.7 /
+78.4%). Catture delle pareti (dalla notte, 1 mm) 3-6% dei falsi con S = 100; tempo morto < 0.002% a 0.2 ms.
