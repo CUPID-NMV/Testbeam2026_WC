@@ -420,6 +420,13 @@ chiama `nCaptureHP`. NuDEX non si puo' usare (manca il pacchetto di dati). `/pro
 - **Risultato (16/12):** nell'eccesso dei pannelli a 4.5-7.5 MeV i neutroni dell'apparato danno 1.4-1.6 eventi al giorno
   per pannello (2/3 cattura sul cloro della spugna di neoprene dell'housing, 1/3 sull'alluminio); con le pareti del
   passo A il totale e' 6.7-7.1 contro 16.6-18.0 dei dati (fattore 2.4-2.7). Rinculi e neutroni dei muoni trascurabili.
+- **Con l'ottica del WC accesa (16/12):** `mc_neutroni_wc.sh` (Cherenkov, fibre a 7000 fotoni/MeV con l'etichetta
+  d'origine, ~40 minuti), poi `digit_neutroni_wc.sh`. Un evento di Geant4 coi neutroni NON va digitalizzato cosi'
+  com'e': la cattura arriva ~200 μs dopo e digit_daq.py mette tutto in una finestra, con la luce dei pannelli a t = 0.
+  `Analysis_LNGS_dev/generatori/dividi_eventi_tempo.py` lo divide in sotto-eventi separati da > 2 μs (EventID × 16 +
+  gruppo, rate × 16, energia dei pannelli elettrone-equivalente). Risultato (`neutroni/neutroni_wc.ipynb`): ~41 eventi
+  al giorno con fotoni ai PMT (catture su H), OR di CUPID ≥ 2.5 PE 0.41 al giorno = 2·10⁻⁶ del rate del WC:
+  trascurabili per il tempo morto; gli eventi dell'eccesso dei pannelli dai neutroni hanno luce nel WC nello 0.25%.
 
 ### Processi ottici (`G4OpticalPhysics`)
 | Processo | Stato |
