@@ -1,0 +1,48 @@
+{
+ "area_cm2": 73600,
+ "scatola": "2000 x 1000 x 560 mm centrata in (-200, 15, -100) mm",
+ "sorgenti": {
+  "termici": {
+   "descrizione": "termici di Sala A (Belli 1989): maxwelliana kT = 25.3 meV, sotto 0.05 eV",
+   "phi_cm2_s": 1.08e-06,
+   "rate_Hz": 0.019872,
+   "punti": 163,
+   "E_min_MeV": 1e-10,
+   "E_max_MeV": 5e-08,
+   "E_media_MeV": 2.7293955885283772e-08
+  },
+  "epitermici": {
+   "descrizione": "epitermici di Sala A (Belli 1989): 1/E, 0.05 eV - 1 keV",
+   "phi_cm2_s": 1.84e-06,
+   "rate_Hz": 0.033856,
+   "punti": 131,
+   "E_min_MeV": 5e-08,
+   "E_max_MeV": 0.001,
+   "E_media_MeV": 0.00010101830777554363
+  },
+  "veloci": {
+   "descrizione": "veloci di Sala A (Belli 1989, ipotesi flat): 1 keV - 10 MeV",
+   "phi_cm2_s": 8.6e-07,
+   "rate_Hz": 0.015824,
+   "punti": 94,
+   "E_min_MeV": 0.001,
+   "E_max_MeV": 10.0,
+   "E_media_MeV": 2.413547172442382
+  },
+  "muoni": {
+   "descrizione": "da muoni nella roccia (Mei & Hime 2006, Gran Sasso): 10 MeV - 3 GeV",
+   "phi_cm2_s": 7.3e-10,
+   "rate_Hz": 1.3432e-05,
+   "punti": 150,
+   "E_min_MeV": 10.0,
+   "E_max_MeV": 3000.0,
+   "E_media_MeV": 82.36980092725322
+  }
+ },
+ "mei_hime": {
+  "a0": 7.828,
+  "a1": 2.23,
+  "Emu": 270.0,
+  "B": 0.30937065479651543
+ }
+}

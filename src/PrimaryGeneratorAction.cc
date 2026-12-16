@@ -30,6 +30,7 @@ void PrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent)
     else if (pname == "gamma")                           srcType = 1;
     else if (pname == "mu-" || pname == "mu+")           srcType = 2;
     else if (pname == "opticalphoton")                   srcType = 3;
+    else if (pname == "neutron")                         srcType = 4;   // passo B, 2026-12-16
   }
 
   auto* ea = static_cast<EventAction*>(

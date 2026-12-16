@@ -400,6 +400,27 @@ La sorgente si seleziona cambiando il `/control/execute` nel macro principale (r
 - Compton, effetto fotoelettrico, pair production (gamma)
 - **Muon-nuclear** e **gamma-nuclear** (via `G4EmExtraPhysics`) — rilevanti per μ− cosmici a ~270 GeV
 
+### Neutroni: fisica adronica opzionale (passo B, 2026-12-16)
+Di serie **spenta** (le produzioni esistenti non cambiano). `/wc/physics/neutroni true` **prima di `/run/initialize`**
+aggiunge i costruttori di QGSP_BIC_HP (`src/PhysicsList.cc`): elastica HP, anelastica QGSP_BIC_HP, cattura e fissione HP
+sotto 20 MeV (G4NDL 4.7.1, gia' nell'ambiente `geant4_env`), stopping, ioni, scattering termico (G4ThermalNeutrons,
+S(α,β) per G4_WATER e G4_POLYETHYLENE). Niente decadimento radioattivo dei nuclei attivati. Il processo di cattura si
+chiama `nCaptureHP`. NuDEX non si puo' usare (manca il pacchetto di dati). `/process/had/particle_hp/verbose 0` dopo
+`/run/initialize` per zittire G4NDL.
+- **Uscita** `/wc/output/neutroni true` (`include/UscitaNeutroni.hh`): ntupla `Depositi` (grappoli di energia nel tempo
+  per volume, finestra `/wc/output/finestraDepositi`, di serie 1 μs; Edep, Edep dei nuclei, energia visibile con Birks
+  kB = `/wc/output/birksPannelli` 0.126 mm/MeV, solo in uscita) e ntupla `Catture` (una riga per neutrone catturato:
+  tempo, punto, volume, nucleo prodotto, gamma emessi). Coi dati si usa l'energia equivalente agli elettroni
+  (Edep − Edep_nuclei) + Evis_nuclei. `SourceType` = 4 per i neutroni.
+- **Sorgenti** `gun_neutroni_{termici,epitermici,veloci,muoni}.mac` (`Analysis_LNGS_dev/generatori/crea_macro_neutroni.py`):
+  flussi di Sala A di Belli 1989 (1.08 / 1.84 / 0.86·10⁻⁶ n/cm²/s) e dei muoni nella roccia di Mei & Hime 2006
+  (0.73·10⁻⁹ sopra 10 MeV), isotropi dalla scatola della sala di `single_pan3` (73600 cm², rate = φ/4 × A).
+- **Produzione sul Mac** `Analysis_LNGS_dev/generatori/mc_neutroni.sh` (binario `build-arm64-neutroni/`, ~1 anno per
+  sorgente in 2-3 minuti con l'ottica spenta). Analisi: `Analysis_LNGS_dev/neutroni/neutroni_passo_b.ipynb`.
+- **Risultato (16/12):** nell'eccesso dei pannelli a 4.5-7.5 MeV i neutroni dell'apparato danno 1.4-1.6 eventi al giorno
+  per pannello (2/3 cattura sul cloro della spugna di neoprene dell'housing, 1/3 sull'alluminio); con le pareti del
+  passo A il totale e' 6.7-7.1 contro 16.6-18.0 dei dati (fattore 2.4-2.7). Rinculi e neutroni dei muoni trascurabili.
+
 ### Processi ottici (`G4OpticalPhysics`)
 | Processo | Stato |
 |----------|-------|
@@ -500,7 +521,7 @@ leggono le colonne per nome.
 | col | nome | unità | note |
 |-----|------|-------|------|
 | 0 | EventID | — | stesso EventID di "Fotoni" |
-| 1 | SourceType | — | 0=e− (testbeam), 1=γ (fondo), 2=μ− (cosmici/testbeam) |
+| 1 | SourceType | — | 0=e− (testbeam), 1=γ (fondo), 2=μ− (cosmici/testbeam), 3=fotone ottico, 4=neutrone |
 | 2 | E_gen_MeV | MeV | energia cinetica del primario al vertice |
 | 3-5 | Vtx_X/Y/Z_mm | mm | vertice del primario |
 | 6-8 | Dir_X/Y/Z | — | direzione del primario |
@@ -622,7 +643,8 @@ Parametri di scan configurabili in cima a `Run_scan.sh`:
 | `src/PMTSD.cc` | sensitive detector PMT unificato (mappa SD name → PMT ID 0–5) |
 | `src/RunAction.cc` | apre/chiude file ROOT, definisce struttura ntuple (46 + 6 colonne) |
 | `src/SteppingAction.cc` | tracking step-by-step, conta e categorizza Cherenkov per processo |
-| `src/PhysicsList.cc` | fisica EM + extra (muon/gamma nuclear) + ottica |
+| `src/PhysicsList.cc` | fisica EM + extra (muon/gamma nuclear) + ottica; con `/wc/physics/neutroni true` anche QGSP_BIC_HP |
+| `src/UscitaNeutroni.cc` | ntuple `Depositi` e `Catture` per i neutroni (`/wc/output/neutroni true`, di serie spente) |
 | `gun_electrons_testbeam.mac` | GPS: e− 500 MeV, fascio gaussiano |
 | `gun_muons_testbeam.mac` | GPS: μ− 2700 MeV, stesso fascio degli elettroni |
 | `gun_gammas_background.mac` | GPS: γ isotropico, sorgente superficiale |

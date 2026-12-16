@@ -17,6 +17,7 @@
 #include "OrigineFotone.hh"
 #include "CatenaOttica.hh"
 #include "DestinoFotoni.hh"
+#include "UscitaNeutroni.hh"
 
 namespace {
 // Il volume di un punto del passo per la catena (OrigineCatena::Volume)
@@ -203,6 +204,9 @@ void SteppingAction::UserSteppingAction(const G4Step* step) {
     }
     return;
   }
+
+  // 1a. depositi nel tempo e catture di neutroni (UscitaNeutroni.hh, 2026-12-16, di serie spenta)
+  if (UscitaNeutroni::Attiva()) UscitaNeutroni::Passo(step);
 
   // ===================================================
   // 1b. ENERGIA NEL NUCLEO DELLE FIBRE (dove scintillano), divisa fra il

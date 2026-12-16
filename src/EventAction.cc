@@ -8,6 +8,7 @@
 #include "OrigineFotone.hh"
 #include "CatenaOttica.hh"
 #include "DestinoFotoni.hh"
+#include "UscitaNeutroni.hh"
 
 namespace {
 G4bool gOnlyActive = false;
@@ -28,6 +29,7 @@ void EventAction::CreateCommands() {
       "scintillazione, il ritardo di emissione (Ritardo_scint_ns). Di serie false (-1 e 0). Non cambia la fisica.");
   CatenaOttica::CreaComandi();   // /wc/output/catenaFile (2026-11-26, di serie spenta)
   DestinoFotoni::CreaComandi();  // /wc/output/destinoFotoni (2026-12-10, di serie spento)
+  UscitaNeutroni::CreaComandi(); // /wc/output/neutroni (2026-12-16, di serie spenta)
 }
 
 G4bool OrigineFotone::Attiva() { return gPhotonOrigin; }
@@ -40,6 +42,7 @@ void EventAction::BeginOfEventAction(const G4Event*) {
   fCountedPanelPhotons.clear();
   CatenaOttica::InizioEvento();
   DestinoFotoni::InizioEvento();
+  UscitaNeutroni::InizioEvento();
   fEinit = 0.; fEdep = 0.; fTrackLength = 0.;
   fEdepFiber[0] = fEdepFiber[1] = fEdepFiber[2] = 0.;
   fNCerenkovProd = 0; fNCerenkovEntrati = 0;
@@ -87,6 +90,7 @@ void EventAction::AddSiPMPhoton(G4int k, G4bool detected, G4double time) {
 
 void EventAction::EndOfEventAction(const G4Event* event) {
   CatenaOttica::FineEvento(event->GetEventID());   // (di serie spenta) una riga per evento, sempre
+  UscitaNeutroni::FineEvento(event->GetEventID()); // (di serie spenta) anche con onlyActive
   // Con /wc/output/onlyActive: niente riga per gli eventi in cui non succede
   // niente (l'84% dei gamma di Hall A). I fotoni in "Fotoni" ci sono solo
   // negli eventi attivi, che restano.

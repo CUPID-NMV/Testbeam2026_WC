@@ -1,0 +1,147 @@
+# =======================================================
+# NEUTRONI EPITERMICI DI SALA A (BELLI 1989): 1/E, 0.05 EV - 1 KEV
+# flusso phi = 1.84e-06 n/cm2/s, isotropo, entrante dalla scatola della sala (A = 73600 cm2): RATE = phi/4 x A = 0.03386 Hz
+# Generata da Analysis_LNGS_dev/generatori/crea_macro_neutroni.py (2026-12-16, passo B). Da includere DOPO
+# /run/initialize, con /wc/physics/neutroni true PRIMA di /run/initialize.
+# =======================================================
+/gps/particle neutron
+/gps/pos/type Surface
+/gps/pos/shape Para
+/gps/pos/centre -200 15 -100 mm
+/gps/pos/halfx 1000 mm
+/gps/pos/halfy 500 mm
+/gps/pos/halfz 280 mm
+/gps/ang/type cos
+/gps/ene/type User
+/gps/hist/type energy
+/gps/hist/point 5.000000e-08 0.000000e+00
+/gps/hist/point 5.395788e-08 7.692308e-03
+/gps/hist/point 5.822905e-08 7.692308e-03
+/gps/hist/point 6.283832e-08 7.692308e-03
+/gps/hist/point 6.781244e-08 7.692308e-03
+/gps/hist/point 7.318031e-08 7.692308e-03
+/gps/hist/point 7.897308e-08 7.692308e-03
+/gps/hist/point 8.522440e-08 7.692308e-03
+/gps/hist/point 9.197055e-08 7.692308e-03
+/gps/hist/point 9.925071e-08 7.692308e-03
+/gps/hist/point 1.071072e-07 7.692308e-03
+/gps/hist/point 1.155855e-07 7.692308e-03
+/gps/hist/point 1.247350e-07 7.692308e-03
+/gps/hist/point 1.346087e-07 7.692308e-03
+/gps/hist/point 1.452640e-07 7.692308e-03
+/gps/hist/point 1.567627e-07 7.692308e-03
+/gps/hist/point 1.691716e-07 7.692308e-03
+/gps/hist/point 1.825628e-07 7.692308e-03
+/gps/hist/point 1.970141e-07 7.692308e-03
+/gps/hist/point 2.126092e-07 7.692308e-03
+/gps/hist/point 2.294388e-07 7.692308e-03
+/gps/hist/point 2.476006e-07 7.692308e-03
+/gps/hist/point 2.672001e-07 7.692308e-03
+/gps/hist/point 2.883510e-07 7.692308e-03
+/gps/hist/point 3.111762e-07 7.692308e-03
+/gps/hist/point 3.358081e-07 7.692308e-03
+/gps/hist/point 3.623898e-07 7.692308e-03
+/gps/hist/point 3.910757e-07 7.692308e-03
+/gps/hist/point 4.220323e-07 7.692308e-03
+/gps/hist/point 4.554393e-07 7.692308e-03
+/gps/hist/point 4.914908e-07 7.692308e-03
+/gps/hist/point 5.303960e-07 7.692308e-03
+/gps/hist/point 5.723808e-07 7.692308e-03
+/gps/hist/point 6.176891e-07 7.692308e-03
+/gps/hist/point 6.665838e-07 7.692308e-03
+/gps/hist/point 7.193490e-07 7.692308e-03
+/gps/hist/point 7.762908e-07 7.692308e-03
+/gps/hist/point 8.377401e-07 7.692308e-03
+/gps/hist/point 9.040536e-07 7.692308e-03
+/gps/hist/point 9.756162e-07 7.692308e-03
+/gps/hist/point 1.052844e-06 7.692308e-03
+/gps/hist/point 1.136184e-06 7.692308e-03
+/gps/hist/point 1.226122e-06 7.692308e-03
+/gps/hist/point 1.323178e-06 7.692308e-03
+/gps/hist/point 1.427918e-06 7.692308e-03
+/gps/hist/point 1.540948e-06 7.692308e-03
+/gps/hist/point 1.662926e-06 7.692308e-03
+/gps/hist/point 1.794559e-06 7.692308e-03
+/gps/hist/point 1.936612e-06 7.692308e-03
+/gps/hist/point 2.089909e-06 7.692308e-03
+/gps/hist/point 2.255341e-06 7.692308e-03
+/gps/hist/point 2.433869e-06 7.692308e-03
+/gps/hist/point 2.626528e-06 7.692308e-03
+/gps/hist/point 2.834437e-06 7.692308e-03
+/gps/hist/point 3.058804e-06 7.692308e-03
+/gps/hist/point 3.300932e-06 7.692308e-03
+/gps/hist/point 3.562225e-06 7.692308e-03
+/gps/hist/point 3.844202e-06 7.692308e-03
+/gps/hist/point 4.148500e-06 7.692308e-03
+/gps/hist/point 4.476885e-06 7.692308e-03
+/gps/hist/point 4.831264e-06 7.692308e-03
+/gps/hist/point 5.213695e-06 7.692308e-03
+/gps/hist/point 5.626398e-06 7.692308e-03
+/gps/hist/point 6.071770e-06 7.692308e-03
+/gps/hist/point 6.552396e-06 7.692308e-03
+/gps/hist/point 7.071068e-06 7.692308e-03
+/gps/hist/point 7.630796e-06 7.692308e-03
+/gps/hist/point 8.234831e-06 7.692308e-03
+/gps/hist/point 8.886680e-06 7.692308e-03
+/gps/hist/point 9.590128e-06 7.692308e-03
+/gps/hist/point 1.034926e-05 7.692308e-03
+/gps/hist/point 1.116848e-05 7.692308e-03
+/gps/hist/point 1.205255e-05 7.692308e-03
+/gps/hist/point 1.300660e-05 7.692308e-03
+/gps/hist/point 1.403617e-05 7.692308e-03
+/gps/hist/point 1.514724e-05 7.692308e-03
+/gps/hist/point 1.634626e-05 7.692308e-03
+/gps/hist/point 1.764019e-05 7.692308e-03
+/gps/hist/point 1.903654e-05 7.692308e-03
+/gps/hist/point 2.054342e-05 7.692308e-03
+/gps/hist/point 2.216959e-05 7.692308e-03
+/gps/hist/point 2.392448e-05 7.692308e-03
+/gps/hist/point 2.581828e-05 7.692308e-03
+/gps/hist/point 2.786200e-05 7.692308e-03
+/gps/hist/point 3.006748e-05 7.692308e-03
+/gps/hist/point 3.244755e-05 7.692308e-03
+/gps/hist/point 3.501602e-05 7.692308e-03
+/gps/hist/point 3.778780e-05 7.692308e-03
+/gps/hist/point 4.077899e-05 7.692308e-03
+/gps/hist/point 4.400695e-05 7.692308e-03
+/gps/hist/point 4.749044e-05 7.692308e-03
+/gps/hist/point 5.124966e-05 7.692308e-03
+/gps/hist/point 5.530646e-05 7.692308e-03
+/gps/hist/point 5.968438e-05 7.692308e-03
+/gps/hist/point 6.440885e-05 7.692308e-03
+/gps/hist/point 6.950729e-05 7.692308e-03
+/gps/hist/point 7.500932e-05 7.692308e-03
+/gps/hist/point 8.094687e-05 7.692308e-03
+/gps/hist/point 8.735443e-05 7.692308e-03
+/gps/hist/point 9.426919e-05 7.692308e-03
+/gps/hist/point 1.017313e-04 7.692308e-03
+/gps/hist/point 1.097841e-04 7.692308e-03
+/gps/hist/point 1.184743e-04 7.692308e-03
+/gps/hist/point 1.278525e-04 7.692308e-03
+/gps/hist/point 1.379730e-04 7.692308e-03
+/gps/hist/point 1.488946e-04 7.692308e-03
+/gps/hist/point 1.606807e-04 7.692308e-03
+/gps/hist/point 1.733998e-04 7.692308e-03
+/gps/hist/point 1.871257e-04 7.692308e-03
+/gps/hist/point 2.019381e-04 7.692308e-03
+/gps/hist/point 2.179230e-04 7.692308e-03
+/gps/hist/point 2.351733e-04 7.692308e-03
+/gps/hist/point 2.537890e-04 7.692308e-03
+/gps/hist/point 2.738783e-04 7.692308e-03
+/gps/hist/point 2.955578e-04 7.692308e-03
+/gps/hist/point 3.189535e-04 7.692308e-03
+/gps/hist/point 3.442010e-04 7.692308e-03
+/gps/hist/point 3.714471e-04 7.692308e-03
+/gps/hist/point 4.008500e-04 7.692308e-03
+/gps/hist/point 4.325803e-04 7.692308e-03
+/gps/hist/point 4.668222e-04 7.692308e-03
+/gps/hist/point 5.037747e-04 7.692308e-03
+/gps/hist/point 5.436523e-04 7.692308e-03
+/gps/hist/point 5.866865e-04 7.692308e-03
+/gps/hist/point 6.331271e-04 7.692308e-03
+/gps/hist/point 6.832439e-04 7.692308e-03
+/gps/hist/point 7.373278e-04 7.692308e-03
+/gps/hist/point 7.956929e-04 7.692308e-03
+/gps/hist/point 8.586779e-04 7.692308e-03
+/gps/hist/point 9.266488e-04 7.692308e-03
+/gps/hist/point 1.000000e-03 7.692308e-03
