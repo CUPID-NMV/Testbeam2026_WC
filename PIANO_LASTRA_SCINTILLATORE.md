@@ -753,11 +753,9 @@ vicine (sezione 10e, punto di lavoro): MC ideale 98.6% contro 98.5%, ε = 23% 96
 trascurabile (al punto di lavoro < 0.01% per tanica con τ = 1 ms). La guida resta nella plastica della lastra: niente
 guida in PMMA (utente, 16/12).
 
-Gamma di cattura di neutroni (16/12): produzione su Bouchet preparata, 10 anni per sorgente (Fe e Si delle pareti,
-0.0247 Hz ciascuna) per caramella 1 mm e pila 1 mm, ~370-490 ore di CPU: `docker/bouchet_lastre.sh` (nomi
-`catture_{fe,si}_1mm`, `pila_catture_{fe,si}_1mm`), istruzioni `docker/produzione_catture_bouchet.md`, riferimenti
-del Mac in `docker/controlla_lastre.py`. Il MC non ha neutroni ne' cascate: un gamma per evento dalle righe. Il 2 mm
-e' stato tolto il 17/12 (utente: "abbiamo gia' indicazioni che 1mm e' la scelta ottimale").
+Gamma di cattura di neutroni (16/12): una produzione su Bouchet era stata preparata, 10 anni per sorgente (Fe e Si
+delle pareti) col WC da solo, per caramella e pila. Tolta il 17/12 prima di lanciarla: non era il setup del LNGS. La
+sostituisce la produzione del 17/12 qui sotto.
 
 ### Neutroni di Sala A con la lastra, da sola e sopra i pannelli (16-17 dicembre)
 
@@ -772,3 +770,28 @@ nuova `single_estremita_pan3`, pannelli senza ottica). Analisi nelle sezioni 7b,
 - nei pannelli 21-23 al giorno sopra 1.8 MeV e 1.4-1.8 al giorno nella finestra dell'eccesso, come col WC a fibre: il
   readout del WC non cambia il fondo dei pannelli;
 - coincidenze WC (A∩B ≥ 3 PE) + un pannello 0.23 al giorno, con tutti e tre i pannelli 2·10⁻⁴ al giorno.
+
+### Produzione del setup del LNGS col WC a pila, tutte le sorgenti (17 dicembre)
+
+Richiesta dell'utente (17/12), quattro punti: setup del LNGS col WC a pila; pannelli con la sola mappa della luce; tutta
+la fisica che si sa descrivere, per WC e tre pannelli; statistica sufficiente. Piano approvato ("approvo. procedi"):
+fisica adronica per tutte le sorgenti, gamma a righe 24 ore, radioattivita' dei PMT per Bq, neutroni su Bouchet con
+G4NDL. Geometria `single_estremita_pan3` (lastra 1 mm, pila, sopra i tre pannelli di Yale come al LNGS), fisica
+QGSP_BIC_HP con i neutroni termici e ntuple `Depositi`/`Catture` (non per i gamma a righe).
+
+13 sorgenti, `docker/bouchet_lngs_pila.sh` (istruzioni `docker/produzione_lngs_pila_bouchet.md`): muoni 100 anni; gamma a
+righe 24 ore (scatola dei pannelli, 20608 Hz; il radon nella sala e' gia' nelle righe di 214Pb/214Bi al livello di
+Haffke); gamma di cattura di calcestruzzo, acciaio e banco 10 anni (CapGam del 3/12 x 1.08e-6 n/cm²/s x 73600 cm²);
+neutroni termici, epitermici, veloci 10 anni e dei muoni 1000 anni; beta del 214Bi sulle superfici esterne di WC e
+pannelli (`gun_elettroni_radon_superfici.mac`, da `produzione_hallA/crea_macro_radon_beta.py`: 0.87215 Hz per Bq/m²);
+gamma di K, Th, U dei PMT (1e7 ciascuna, per Bq per PMT). G4NDL non e' nell'immagine `577dff2`: `docker/bouchet_g4ndl.sh`
+lo scarica e lo monta con `APPTAINER_BIND`.
+
+Prova sul Mac di tutti gli script (17/12, `Analysis_lastra/mc_lngs_pila_rif`, apptainer e sbatch finti): 26 pezzi senza
+errori; muoni 189 fotoni per PMT per muone nell'acqua (pila del 10/12: 188); numeri di riferimento in
+`docker/controlla_lngs_pila.py`. Stima ~220 ore di CPU, 350 pezzi, 74 GB di pezzi; unione con i filtri nuovi di
+`docker/unisci_pezzi.py` (`--filtro-pannelli 0.3` per i gamma a righe, `--emin-depositi-kev 1` per le altre) ~18 GB.
+`dividi_eventi_tempo.py` lavora anche sui file uniti (EventID_globale), con gli stessi gruppi dei pezzi.
+Limiti noti: niente sciami di muoni (un muone per evento); attivita' dei PMT H13543 non misurata (si normalizza per Bq);
+un gamma per decadimento nei PMT (niente coincidenze della catena); l'eccesso dei pannelli resta ~2.5 volte sopra il
+MC (catture comprese, 16/12).

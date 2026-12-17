@@ -26,29 +26,18 @@
 # (veloSpecchio acqua, anche sui bordi della lastra). Istruzioni:
 # docker/produzione_pila_bouchet.md.
 #
-# Dal 15/12 anche i gamma di cattura di neutroni termici (utente: "commita
-# tutto in modo da poter fare una produzione massiva anche per le catture"):
-# ferro (56Fe(n,g), le due righe principali a 7.63 e 7.65 MeV) e silicio
-# (28Si(n,g), righe ENSDF) delle pareti, con le macro del WC da solo
-# gun_gammas_cattura_pareti_{fe,si}_wc.mac (scatola dei gamma del WC). Rate
-# 0.0247 Hz per ciascuna, cioe' tutto il flusso di cattura del fit
-# dell'eccesso dei pannelli (~5e-7 gamma/cm^2/s x 49400 cm^2): in analisi
-# ognuna vale come se il flusso intero fosse suo, come per la notte del 4-5/12
-# (Analysis_lastra/mc_fase1, 94 giorni, solo caramella 1 mm). Qui 10 anni per
-# sorgente e per readout: caramella 1 mm e pila 1 mm. Nomi
-# catture_{fe,si}_1mm e pila_catture_{fe,si}_1mm; istruzioni:
-# docker/produzione_catture_bouchet.md. Il 2 mm (semi 48 e 49) e' stato tolto
-# il 17/12 (utente: "abbiamo gia' indicazioni che 1mm e' la scelta ottimale").
+# Dal 15/12 al 17/12 c'erano anche i gamma di cattura di neutroni termici
+# (ferro e silicio delle pareti, WC da solo, nomi *catture_*): tolti il 17/12,
+# prima di lanciarli. Li sostituisce la produzione del setup completo del LNGS
+# col WC a pila, con tutte le sorgenti e i pannelli: bouchet_lngs_pila.sh.
 #
 # Uso, sul nodo di login, con bash (NON con sbatch):
 #   SIF=<immagine .sif> BASE_OUT=<cartella> bash bouchet_lastre.sh prova [nomi...]
 #   SIF=<immagine .sif> BASE_OUT=<cartella> bash bouchet_lastre.sh produzione [nomi...]
 #     nomi: muoni_1mm muoni_2mm gamma_1mm gamma_2mm (di serie questi quattro),
-#           pila_muoni_1mm pila_gamma_1mm (la pila: solo se nominati),
-#           catture_fe_1mm catture_si_1mm
-#           pila_catture_fe_1mm pila_catture_si_1mm (le catture: solo se nominati)
+#           pila_muoni_1mm pila_gamma_1mm (la pila: solo se nominati)
 #   prova: per ogni nome 2 pezzi piccoli (muoni 10 giorni = 553, gamma 0.004 h
-#          = 199181, catture 10 giorni = 21341) in BASE_OUT/prova_<nome>; poi
+#          = 199181) in BASE_OUT/prova_<nome>; poi
 #          docker/controlla_lastre.py
 #   Rilanciando lo stesso comando si rifanno solo i pezzi senza .ok.
 # Variabili facoltative: MAXPAR (pezzi in esecuzione insieme PER produzione,
@@ -68,7 +57,6 @@ NOMI=${*:-muoni_1mm muoni_2mm gamma_1mm gamma_2mm}
 # (0.000322 m^-2 s^-1 di MACRO x <cos theta> 0.797) per 1.920 x 1.300 m^2
 RATE_MUONI=6.4057e-4
 RATE_GAMMA=13832          # J x A = 0.28 cm^-2 s^-1 x 49400 cm^2 (scatola del WC)
-RATE_CATTURE=0.0247       # gamma di cattura sulla scatola del WC, per sorgente (fit dell'eccesso dei pannelli)
 PIANO_WC=$'/gps/pos/centre 0 0 200 mm\n/gps/pos/halfx 960 mm\n/gps/pos/halfy 650 mm'
 
 lastra() {   # righe di macro prima di /run/initialize per lo spessore $1 (mm)
@@ -109,7 +97,7 @@ lastra_pila() {   # la pila (10/12): righe di macro prima di /run/initialize per
 }
 
 for nome in $NOMI; do
-  CONF=lastra; CATT=""
+  CONF=lastra
   case "$nome" in
     muoni_1mm) SORG=muoni; T=1; SEMI=40 ;;
     muoni_2mm) SORG=muoni; T=2; SEMI=41 ;;
@@ -117,18 +105,10 @@ for nome in $NOMI; do
     gamma_2mm) SORG=gamma; T=2; SEMI=43 ;;
     pila_muoni_1mm) SORG=muoni; T=1; SEMI=44; CONF=lastra_pila ;;
     pila_gamma_1mm) SORG=gamma; T=1; SEMI=45; CONF=lastra_pila ;;
-    catture_fe_1mm) SORG=gamma; T=1; SEMI=46; CATT=fe ;;
-    catture_si_1mm) SORG=gamma; T=1; SEMI=47; CATT=si ;;
-    pila_catture_fe_1mm) SORG=gamma; T=1; SEMI=50; CATT=fe; CONF=lastra_pila ;;
-    pila_catture_si_1mm) SORG=gamma; T=1; SEMI=51; CATT=si; CONF=lastra_pila ;;
-    *) echo "nome sconosciuto: $nome (muoni_1mm muoni_2mm gamma_1mm gamma_2mm pila_muoni_1mm pila_gamma_1mm"
-       echo "  catture_fe_1mm catture_si_1mm pila_catture_fe_1mm pila_catture_si_1mm)"; exit 1 ;;
+    *) echo "nome sconosciuto: $nome (muoni_1mm muoni_2mm gamma_1mm gamma_2mm pila_muoni_1mm pila_gamma_1mm)"
+       echo "  (le catture del WC da solo sono state tolte il 17/12: vedi bouchet_lngs_pila.sh)"; exit 1 ;;
   esac
-  if [ -n "$CATT" ]; then
-    # gamma di cattura: 10 anni (87660 h) = 7.79e6 per sorgente, 78 pezzi da 1e5
-    RATE=$RATE_CATTURE; MAC_DOPO=""; MACRO_GAMMA=gun_gammas_cattura_pareti_${CATT}_wc.mac
-    if [ "$MODO" = "prova" ]; then ORE=240; PEZZO=11000; else ORE=87660; PEZZO=100000; fi
-  elif [ "$SORG" = "muoni" ]; then
+  if [ "$SORG" = "muoni" ]; then
     RATE=$RATE_MUONI; MAC_DOPO=$PIANO_WC; MACRO_GAMMA=""
     if [ "$MODO" = "prova" ]; then ORE=240; PEZZO=300; else ORE=876600; PEZZO=10000; fi
   else
@@ -140,7 +120,7 @@ for nome in $NOMI; do
     produzione) OUT=$BASE_OUT/lastra_$nome ;;
     *) echo "modo sconosciuto: $MODO (prova o produzione)"; exit 1 ;;
   esac
-  echo "== $nome: $SORG${CATT:+ di cattura ($CATT)}, $CONF $T mm, $ORE ore, pezzi da $PEZZO, semi $SEMI -> $OUT"
+  echo "== $nome: $SORG, $CONF $T mm, $ORE ore, pezzi da $PEZZO, semi $SEMI -> $OUT"
   SIF=$SIF OUT=$OUT GEOMETRIA=single_estremita SEMI=$SEMI RATE=$RATE \
     MAC_EXTRA="$($CONF $T)" MAC_DOPO="$MAC_DOPO" MACRO_GAMMA="$MACRO_GAMMA" \
     MAXPAR=${MAXPAR:-100} SBATCH_EXTRA="${SBATCH_EXTRA:-}" \

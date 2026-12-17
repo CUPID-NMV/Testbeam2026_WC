@@ -15,8 +15,19 @@ Le altre ntuple con la colonna EventID (2026-12-16: "Depositi" e "Catture" dei
 neutroni, /wc/output/neutroni) si copiano allo stesso modo, con Pezzo ed
 EventID_globale; senza ntuple in piu' l'uscita e' quella di prima.
 
-Uso:  python3 unisci_pezzi.py <cartella_produzione> [file_uscita.root]
+Uso:  python3 unisci_pezzi.py <cartella_produzione> [file_uscita.root] [--filtro-pannelli MEV] [--emin-depositi-kev KEV]
       (uscita di default: <cartella>/<nome_cartella>_unito.root)
+
+Filtri (2026-12-17, produzione LNGS con la pila: senza, i gamma a righe coi pannelli scrivono ~55 GB; di serie spenti,
+e senza filtri l'uscita e' quella di prima):
+  --filtro-pannelli MEV    tiene in "Eventi" solo gli eventi con fotoni ai PMT o con piu' di MEV in almeno un pannello
+                           (con 0.3 restano ~27% delle righe dei gamma e ~1/5 dei byte: le soglie dei SiPM sono a
+                           1.75-1.85 MeV, gli eventi tolti non fanno trigger); "Depositi" solo degli eventi tenuti.
+                           Tutti i fotoni restano (stanno negli eventi con fotoni ai PMT). N_generated non cambia.
+  --emin-depositi-kev KEV  toglie da "Depositi" i grappoli con energia elettrone-equivalente (Edep - Edep_nuclei +
+                           Evis_nuclei) sotto KEV: con 1 sono quelli che dividi_eventi_tempo.py gia' ignora (urti dei
+                           neutroni termici da meV nei pannelli, ~200 byte per neutrone generato).
+I filtri si scrivono nel testo "produzione" del file unito.
 Serve uproot (python3 -m pip install --user uproot). Un pezzo alla volta in
 memoria. Alla fine controlla righe, generati, unicita' degli EventID e che
 ogni fotone abbia il suo evento.
@@ -29,11 +40,24 @@ import sys
 import numpy as np
 import uproot
 
-if len(sys.argv) < 2:
+args, FILTRO_PAN, EMIN_DEP = [], None, None
+_a = sys.argv[1:]
+while _a:
+    x = _a.pop(0)
+    if x == "--filtro-pannelli":
+        FILTRO_PAN = float(_a.pop(0))
+    elif x == "--emin-depositi-kev":
+        EMIN_DEP = float(_a.pop(0)) * 1e-3          # MeV
+    elif x.startswith("--"):
+        sys.exit(f"opzione sconosciuta: {x}\n\n" + __doc__)
+    else:
+        args.append(x)
+if not args:
     sys.exit(__doc__)
-cartella = os.path.abspath(sys.argv[1])
+cartella = os.path.abspath(args[0])
 nome = os.path.basename(cartella.rstrip("/"))
-uscita = sys.argv[2] if len(sys.argv) > 2 else os.path.join(cartella, f"{nome}_unito.root")
+uscita = args[1] if len(args) > 1 else os.path.join(cartella, f"{nome}_unito.root")
+PANNELLI = ("Edep_panel_top_MeV", "Edep_panel_mid_MeV", "Edep_panel_bot_MeV")
 
 pezzi = sorted(glob.glob(os.path.join(cartella, "pezzo_[0-9][0-9][0-9][0-9].root")))
 if not pezzi:
@@ -98,6 +122,18 @@ with uproot.recreate(uscita) as out:
             al = {k: f[k].arrays(library="np") for k in altre}
         if len(ev["EventID"]) and ev["EventID"].max() >= ngen:
             sys.exit(f"{os.path.basename(p)}: EventID oltre i generati ({ngen})")
+        if FILTRO_PAN is not None:
+            tieni = (ev["Hits_PMT_L"] + ev["Hits_PMT_R"] > 0) | \
+                    (np.max(np.column_stack([ev[c] for c in PANNELLI]), axis=1) > FILTRO_PAN)
+            ev = {c: v[tieni] for c, v in ev.items()}
+            fo = {c: v[np.isin(fo["EventID"], ev["EventID"])] for c, v in fo.items()}
+            if "Depositi" in al:
+                d = al["Depositi"]
+                al["Depositi"] = {c: v[np.isin(d["EventID"], ev["EventID"])] for c, v in d.items()}
+        if EMIN_DEP is not None and "Depositi" in al:
+            d = al["Depositi"]
+            eq = d["Edep_MeV"] - d["Edep_nuclei_MeV"] + d["Evis_nuclei_MeV"]
+            al["Depositi"] = {c: v[eq >= EMIN_DEP] for c, v in d.items()}
         for dati in (ev, fo, *al.values()):
             n = len(dati["EventID"])
             dati["Pezzo"] = np.full(n, k, dtype="i4")
@@ -118,6 +154,11 @@ with uproot.recreate(uscita) as out:
         offset += ngen
         print(f"{os.path.basename(p)}: {ngen} generati, {len(ev['EventID'])} eventi, "
               f"{len(fo['EventID'])} fotoni")
+    if FILTRO_PAN is not None or EMIN_DEP is not None:
+        testo_prod += ("filtro_unione   " + (f"Eventi: fotoni ai PMT o un pannello > {FILTRO_PAN} MeV (Depositi degli "
+                                             f"stessi eventi); " if FILTRO_PAN is not None else "")
+                       + (f"Depositi: energia elettrone-equivalente >= {EMIN_DEP * 1e3:g} keV; "
+                          if EMIN_DEP is not None else "") + "N_generated invariato\n")
     if testo_prod:
         out["produzione"] = testo_prod
 

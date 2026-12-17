@@ -23,6 +23,8 @@ Grappoli dei pannelli sotto EMIN (1 keV elettrone-equivalente: <0.1 PE; sono qua
 meV) non contano ne' come segnale ne' come energia. I fotoni dei SiPM non ci devono essere (ottica dei pannelli spenta).
 
     ~/venvs/jupyter-global/bin/python -I dividi_eventi_tempo.py ENTRATA USCITA [--gap 2000] [--nsub 16] [--emin-kev 1]
+ENTRATA: una cartella di pezzo_*.root, o un file solo; un file unito da docker/unisci_pezzi.py (colonna EventID_globale)
+va bene dal 17/12: si usa EventID_globale, e l'EventID d'uscita e' EventID_globale x NSUB + gruppo.
 """
 import argparse, glob, os, sys
 import numpy as np
@@ -40,6 +42,11 @@ def dividi(entrata, uscita, gap, nsub, emin):
         ph = f["Fotoni"].arrays(library="np")
         d = f["Depositi"].arrays(library="np")
         ngen = f["Run"].arrays(library="np")["N_generated"]
+    if "EventID_globale" in e:          # file unito da docker/unisci_pezzi.py: EventID riparte in ogni pezzo (17/12)
+        for x in (e, ph, d):
+            x["EventID"] = x["EventID_globale"]
+        if e["EventID"].max(initial=0) >= np.iinfo(np.int32).max // nsub:
+            sys.exit("%s: EventID_globale x --nsub non sta in int32" % entrata)
     if (ph["PMT_ID"] >= 2).any():
         sys.exit("%s: ci sono fotoni dei SiPM (ottica dei pannelli accesa): non e' il caso di questo script" % entrata)
     eid = e["EventID"].astype(np.int64)
@@ -110,7 +117,8 @@ def main():
     p.add_argument("--emin-kev", type=float, default=1.0)
     a = p.parse_args()
     os.makedirs(a.uscita, exist_ok=True)
-    files = sorted(glob.glob(os.path.join(a.entrata, "pezzo_*.root")))
+    # una cartella di pezzi, o un file solo (anche unito da docker/unisci_pezzi.py)
+    files = [a.entrata] if os.path.isfile(a.entrata) else sorted(glob.glob(os.path.join(a.entrata, "pezzo_*.root")))
     if not files:
         sys.exit("nessun pezzo in " + a.entrata)
     tot = np.zeros(4); scarto = 0.0

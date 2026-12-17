@@ -1,0 +1,13 @@
+sorgente        gamma
+macro           gun_elettroni_radon_superfici.mac
+rate_Hz         0.87215 (dato con RATE)
+ore             127.39908400058604
+eventi_totali   400000
+pezzi           2 da 200000 (l'ultimo il resto)
+geometria       single_estremita_pan3, onlyActive
+ottica_pannelli false
+semi            base 69
+immagine        /Users/benussi/Testbeam2026_WC_pannelli/Analysis_lastra/mc_lngs_pila_rif/finti/immagine_finta.sif
+codice          2c89821 (Mac, build-arm64-neutroni, con modifiche locali)
+sottomesso      2026-12-17 21:42
+macro_extra     /wc/ottica/riflettore teflon;/wc/lastra/spessore 1;/wc/lastra/posizione fondo;/wc/lastra/riflettente true;/wc/lastra/riflettivita 0.98;/wc/lastra/veloSpecchio acqua;/wc/lastra/incartoStrisce specchio;/wc/lastra/materiale ej286;/wc/lastra/strisce 0;/wc/lastra/guida pila;/wc/lastra/ventaglioPila tutto;/wc/lastra/altezzaSPila 28;/wc/lastra/raggioCurva 15;/wc/lastra/altezzaRastrematura 0;/wc/lastra/scintillazione 1000;/wc/output/photonOrigin true;/wc/physics/neutroni true;/wc/output/neutroni true

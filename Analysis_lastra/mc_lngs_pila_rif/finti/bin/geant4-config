@@ -1,0 +1,5 @@
+#!/bin/bash
+# geant4-config di comodo per la prova sul Mac: il pacchetto conda mette G4NDL in data/NDL4.7.1, mentre geant4-config
+# dice data/G4NDL4.7.1 (nell'immagine di Bouchet, compilata da sorgente, i due coincidono)
+VERO=/opt/homebrew/Caskroom/miniforge/base/envs/geant4_env/bin/geant4-config
+if [ "${1:-}" = --datasets ]; then "$VERO" --datasets | sed 's#/G4NDL4\.7\.1$#/NDL4.7.1#'; else exec "$VERO" "$@"; fi

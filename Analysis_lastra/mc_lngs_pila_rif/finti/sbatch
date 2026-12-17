@@ -1,0 +1,12 @@
+#!/bin/bash
+# sbatch finto: esegue gli elementi dell'array sul Mac, in sottofondo, al massimo POSTI insieme (cartelle-gettone)
+arr=""; dir=.
+while [[ "$1" == --* ]]; do case "$1" in --array=*) arr=${1#--array=} ;; --chdir=*) dir=${1#--chdir=} ;; esac; shift; done
+r=${arr%%\%*}; a=${r%-*}; b=${r#*-}
+G=${GETTONI:?manca GETTONI}; P=${POSTI:-8}; mkdir -p "$G"
+cd "$dir" || exit 1
+for k in $(seq $a $b); do
+  ( while :; do for i in $(seq 1 $P); do mkdir "$G/$i" 2>/dev/null && break 2; done; sleep 3; done
+    SLURM_ARRAY_TASK_ID=$k bash "$1"; rmdir "$G/$i" ) > "$dir/slurm_finto_$k.log" 2>&1 &
+done
+echo "Submitted batch job finto ($a-$b) in $dir"

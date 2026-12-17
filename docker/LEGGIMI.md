@@ -108,10 +108,23 @@ muoni piu' piccolo e il suo rate: `MAC_DOPO` (righe di macro dopo quella della s
 `MACRO_MUONI` sceglie un'altra macro dei muoni. Le produzioni delle lastre (1 e 2 mm, 100 anni
 di muoni e 24 ore di gamma) hanno uno script loro, `docker/bouchet_lastre.sh`, con istruzioni in
 `docker/produzione_lastre_bouchet.md`; lo stesso script fa la pila
-(`docker/produzione_pila_bouchet.md`) e i gamma di cattura di neutroni, 10 anni per sorgente
-(`docker/produzione_catture_bouchet.md`); `docker/bouchet_compila.sh` compila un commit dentro
+(`docker/produzione_pila_bouchet.md`); `docker/bouchet_compila.sh` compila un commit dentro
 un'immagine esistente quando non c'e' Docker per costruirne una nuova, e
 `docker/controlla_lastre.py` confronta prove e produzioni coi numeri del Mac.
+
+## Il setup del LNGS col WC a pila: tutte le sorgenti (dal 17/12)
+
+`docker/bouchet_lngs_pila.sh` produce il WC con la lastra da 1 mm letta a pila sopra i tre
+pannelli di Yale, come al LNGS (`single_estremita_pan3`, pannelli con la sola energia
+depositata), con la fisica adronica accesa (QGSP_BIC_HP, neutroni termici) e 13 sorgenti:
+muoni (100 anni), gamma a righe di Sala A (24 ore), gamma di cattura di calcestruzzo, acciaio e
+banco, neutroni termici, epitermici, veloci e dei muoni, beta del 214Bi del radon sulle
+superfici, radioattivita' dei PMT (K, Th, U). La fisica adronica vuole G4NDL, che l'immagine
+non ha: `docker/bouchet_g4ndl.sh` lo scarica e stampa il bind da aggiungere ad
+`APPTAINER_BIND`. Controllo: `docker/controlla_lngs_pila.py`; unione con i filtri
+`--filtro-pannelli` e `--emin-depositi-kev` di `docker/unisci_pezzi.py`. Istruzioni:
+`docker/produzione_lngs_pila_bouchet.md`. Sostituisce le catture del WC da solo (15-17/12),
+tolte prima di lanciarle.
 
 ## Quando il codice cambia
 
