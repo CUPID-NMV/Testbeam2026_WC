@@ -545,7 +545,7 @@ def pannello(a_, t, var, soglia=None):
     if "neu" in d:   # neutroni di Sala A (sezione 7b)
         nn = d["neu"]; mn = sel((nn["a"], nn["b"])); xn = f((nn["a"], nn["b"]))[mn]; wn = nn["w"][mn]
         rn = np.histogram(xn, BORDI, weights=wn)[0] / LARGH
-        lab_n = "Hall A neutrons (thermal, epithermal, fast, from muons): %.2g Hz %s" % (wn[xn >= 1].sum(), cond)
+        lab_n = "%s: %.2g Hz %s" % (d.get("nome_neu", "Hall A neutrons (thermal, epithermal, fast, from muons)"), wn[xn >= 1].sum(), cond)
     tot = rm + rg + rd + rn
     a_.stairs(np.where(tot > 0, tot, np.nan), BORDI, color="black", lw=2.8,
               label="total (muons + gamma lines + dark%s)" % (" + neutrons" if lab_n else ""), zorder=1)
@@ -1748,6 +1748,160 @@ fig.suptitle("Hall A neutrons, WC with EJ-286 plate 1 mm above the three Yale pa
              "dotted: trigger threshold ~1.8 MeV, yellow: excess window 4.5-7.5 MeV", fontsize=11)
 fig.savefig(OUT + "/neutroni_lastra_e_pannelli_spettri.png", dpi=110, bbox_inches="tight"); plt.show()
 NEUP_TAB.T'''))
+C.append(md(r'''### 12b. Sovrapposizioni coi neutroni simulati con i pannelli
+
+Utente, 17/12: "mostrami le sovrapposizioni con i neutroni e i pannelli". Le figure della sezione 10g (caramella 1 mm
+sopra, pila 1 mm sotto; S = 100, MC ideale), con la componente dei neutroni presa dalla simulazione col WC sopra i tre
+pannelli di Yale (sezione 12) al posto di quella col WC da solo. Muoni, gamma a righe e buio restano quelli del WC da
+solo: per le lastre non ci sono produzioni di muoni e gamma con i pannelli.'''))
+C.append(code(r'''def neutroni_pan3(conf):
+    bl = NEUP[conf]
+    return dict(a=np.concatenate([q["a"] for q in bl]), b=np.concatenate([q["b"] for q in bl]),
+                w=np.concatenate([q["w"] for q in bl]))
+
+
+SOVR["caramella_pan3"] = dict(SOVR[1], neu=neutroni_pan3("caramella_1mm_pan3"), nome_neu="Hall A neutrons, WC above the 3 panels")
+SOVR["pila_pan3"] = dict(SOVR["pila"], neu=neutroni_pan3("pila_1mm_pan3"), nome_neu="Hall A neutrons, WC above the 3 panels")
+RIGHE_P3 = [("caramella_pan3", "candy strips"), ("pila_pan3", "stack")]
+for soglia, suff in ((None, ""), (5, "_AeB_5pe")):
+    cond = "no condition on the other PMT" if soglia is None else "both PMTs ≥ %d PE" % soglia
+    fig, ax = plt.subplots(2, 2, figsize=(16, 11), sharex=True, sharey=True, gridspec_kw={"hspace": 0.12, "wspace": 0.04})
+    for i, (k, lab) in enumerate(RIGHE_P3):
+        for j, v in enumerate(("A", "B")):
+            pannello(ax[i, j], k, v, soglia)
+            ax[i, j].set_title("plate 1 mm, %s, %s, %s" % (lab, NOMI_PMT[v], cond), fontsize=11)
+        ax[i, 0].set_ylabel("rate per PE [Hz]")
+    for j, v in enumerate(("A", "B")):
+        ax[1, j].set_xlabel("PE in %s" % NOMI_PMT[v])
+    fig.suptitle("Ideal MC, EJ-286 plate 1 mm, H13543, S = %g photons/MeV; neutrons simulated with the WC above the three "
+                 "Yale panels (LNGS mounting)" % S_SOVR, fontsize=11)
+    fig.savefig(OUT + "/neutroni_pannelli_sovrapposizione_singoli_pmt%s.png" % suff, dpi=110, bbox_inches="tight"); plt.show()
+    fig, ax = plt.subplots(2, 1, figsize=(13, 11), sharex=True, sharey=True, gridspec_kw={"hspace": 0.12})
+    for i, (k, lab) in enumerate(RIGHE_P3):
+        pannello(ax[i], k, "A+B", soglia)
+        ax[i].set(title="plate 1 mm, %s, sum A + B, %s" % (lab, "no condition on each PMT" if soglia is None else cond),
+                  ylabel="rate per PE [Hz]")
+    ax[1].set_xlabel("PE of A + PE of B")
+    fig.suptitle("Ideal MC, EJ-286 plate 1 mm, H13543, S = %g photons/MeV; neutrons with the three Yale panels" % S_SOVR, fontsize=11)
+    fig.savefig(OUT + "/neutroni_pannelli_sovrapposizione_somma%s.png" % suff, dpi=110, bbox_inches="tight"); plt.show()'''))
+C.append(md(r'''### 12c. Sovrapposizioni dei pannelli col MC del LNGS
+
+Utente, 17/12: "si, fai le sovrapposizioni dei pannelli col MC del LNGS". Spettro dell'energia in ogni pannello (top,
+mid, bot), solo MC, con le componenti del fondo dei pannelli:
+- **gamma della sala** (MC del LNGS `gamma_6h_s7000`, 6 ore, × 1.9 come nelle analisi dei pannelli del 03/12);
+- **muoni** AGATA (MC del LNGS `muoni_agata_1anno`, 1 anno);
+- **gamma di cattura delle pareti** (passo A: calcestruzzo del LNGS, lamiere d'acciaio, banco d'alluminio; normalizzazione
+  assoluta dal flusso termico della sala, come nel passo B);
+- **neutroni** nell'apparato, dalla simulazione della sezione 12 (WC con la caramella da 1 mm sopra i pannelli; energia
+  equivalente agli elettroni).
+Il MC del LNGS ha il WC a fibre: per i pannelli il readout del WC non conta (sezione 12, punto 38). Risposta dei pannelli
+come nel passo B: ogni deposito sopra 0.5 MeV diventa una gaussiana in p.e. (scala 42.6 / 52.1 / 52.7 p.e./MeV,
+σ² = 0.10 μ + (r μ)², r = 0.115 / 0.099 / 0.096), riportata in MeV. Sopra tutti gli eventi; sotto un pannello solo sopra
+la sua soglia (gli altri due sotto), come per l'eccesso. Riga punteggiata: soglia del trigger; fascia gialla: finestra
+dell'eccesso 4.5-7.5 MeV. Niente dati.'''))
+C.append(code(r'''from scipy.special import ndtr
+PROD_LNGS = QUI.replace("Analysis_lastra", "data/produzione_hallA")
+DEV_LNGS = QUI.replace("Analysis_lastra", "Analysis_LNGS_dev")
+GAMMA_LNGS, T_GAMMA_LNGS, FLUSSO_GAMMA = PROD_LNGS + "/gamma_6h_s7000", 6 * 3600.0, 1.9
+MUONI_LNGS, RATE_MU_LNGS = PROD_LNGS + "/muoni_agata_1anno/muoni_1anno_s7000", 0.001379
+K_PAN, F_PAN, R_PAN = (42.6, 52.1, 52.7), 0.10, (0.115, 0.099, 0.096)          # passo B
+SOGLIA_PAN = (813 / 10.62 / 42.6, 1082 / 11.84 / 52.1, 1082 / 11.10 / 52.7)    # soglie dei SiPM in MeV (passo B)
+EBP = np.arange(0.0, 15.01, 0.2)
+
+
+def verita_pan(cartella, tag):
+    # energia per pannello (top, mid, bot) di ogni evento e numero di generati; cache in CACHE
+    cache = CACHE + "/lngs_" + tag + ".npz"
+    if os.path.exists(cache):
+        z = np.load(cache); return z["E"], int(z["n"])
+    E, n = [], 0
+    for f in sorted(glob.glob(cartella + "/pezzo_*.root")):
+        u = uproot.open(f)
+        e = u["Eventi"].arrays(["Edep_panel_%s_MeV" % q for q in PAN_NOMI], library="np")
+        E.append(np.column_stack([e["Edep_panel_%s_MeV" % q] for q in PAN_NOMI]))
+        n += int(u["Run"]["N_generated"].array(library="np").sum())
+    E = np.concatenate(E); np.savez(cache, E=E, n=n)
+    return E, n
+
+
+def risposta_pan(x, j, w):
+    # spettro atteso (Hz per MeV, bin EBP) dei depositi x [MeV] del pannello j con pesi w [Hz]
+    m = x > 0.5; x, w = x[m], np.broadcast_to(w, m.shape)[m]
+    mu = K_PAN[j] * x; sg = np.sqrt(F_PAN * mu + (R_PAN[j] * mu) ** 2)
+    out = np.zeros(len(EBP) - 1)
+    for i0 in range(0, len(mu), 100000):
+        P = ndtr((K_PAN[j] * EBP[None, :] - mu[i0:i0 + 100000, None]) / sg[i0:i0 + 100000, None])
+        out += ((P[:, 1:] - P[:, :-1]) * w[i0:i0 + 100000, None]).sum(0)
+    return out / np.diff(EBP)
+
+
+def solo_pan(E, j):
+    return np.all([E[:, d] < SOGLIA_PAN[d] for d in range(3) if d != j], axis=0)
+
+
+EG_, NG_ = verita_pan(GAMMA_LNGS, "gamma_6h"); EM_, NM_ = verita_pan(MUONI_LNGS, "muoni_1anno")
+INFO_CAP = json.load(open(DEV_LNGS + "/neutroni/catture_capgam.json"))
+PARETI = {"concrete": ("catture_calcestruzzo_lngs", INFO_CAP["calcestruzzo_lngs"]["J_su_phi_sopra_1MeV"]["parete"]),
+          "steel": ("catture_acciaio", INFO_CAP["acciaio"]["J_su_phi_sopra_1MeV"]["0.5 cm"]),
+          "Al bench": ("catture_inox", INFO_CAP["alluminio"]["J_su_phi_sopra_1MeV"]["0.8 cm"] * 0.15
+                       * INFO_CAP["alluminio"]["frazione_J_sopra_4MeV"] / INFO_CAP["inox"]["frazione_J_sopra_4MeV"])}
+EP_ = {k: verita_pan(PROD_LNGS + "/" + c, "pareti_" + c) + (J * 1.08e-6 * 73600.0,) for k, (c, J) in PARETI.items()}
+bln = NEUP["caramella_1mm_pan3"]
+EN_ = np.concatenate([q["E"] for q in bln]); WN_ = np.concatenate([q["w"] for q in bln])
+print("gamma della sala %.0f h (x %.1f), muoni %.0f giorni, pareti %s, neutroni %d gruppi" % (
+    T_GAMMA_LNGS / 3600, FLUSSO_GAMMA, NM_ / RATE_MU_LNGS / 86400, ", ".join("%s %d" % (k, v[1]) for k, v in EP_.items()), len(EN_)))
+
+COMP = {}   # (pannello, solo?) -> componenti in Hz/MeV
+for j in range(3):
+    for so in (False, True):
+        sg_ = solo_pan(EG_, j) if so else slice(None); sm_ = solo_pan(EM_, j) if so else slice(None)
+        sn_ = solo_pan(EN_, j) if so else slice(None)
+        c = {"γ": risposta_pan(EG_[sg_, j], j, FLUSSO_GAMMA / T_GAMMA_LNGS),
+             "μ": risposta_pan(EM_[sm_, j], j, RATE_MU_LNGS / NM_),
+             "n": risposta_pan(EN_[sn_, j], j, WN_[sn_]),
+             "pareti": sum(risposta_pan(E[solo_pan(E, j) if so else slice(None), j], j, R / n) for E, n, R in EP_.values())}
+        COMP[(j, so)] = c
+
+ce = 0.5 * (EBP[1:] + EBP[:-1])
+fig, ax = plt.subplots(2, 3, figsize=(20, 11), sharex=True, sharey="row", gridspec_kw={"hspace": 0.15, "wspace": 0.04})
+STILI_P = {"γ": ("#2ca02c", True, "Hall A gammas (LNGS MC, × 1.9)"), "μ": ("#ff7f0e", True, "AGATA muons (LNGS MC)"),
+           "pareti": ("#8c564b", False, "wall capture gammas (step A)"), "n": ("#e377c2", False, "neutrons in the setup (WC with plate)")}
+for i, so in enumerate((False, True)):
+    for j, q in enumerate(PAN_NOMI):
+        a_ = ax[i, j]; c = COMP[(j, so)]; tot = sum(c.values())
+        a_.stairs(np.where(tot > 0, tot, np.nan), EBP, color="black", lw=2.6, label="total MC", zorder=1)
+        for k, (col, riempi, lab) in STILI_P.items():
+            r = c[k]
+            a_.stairs(np.where(r > 0, r, np.nan), EBP, color=col, lw=1.8 if riempi else 2.0,
+                      label="%s: %.2g /day above threshold" % (lab, (r * np.diff(EBP))[EBP[:-1] >= SOGLIA_PAN[j]].sum() * 86400), zorder=3)
+            if riempi:
+                a_.fill_between(EBP, np.append(np.where(r > 0, r, 1e-30), 1e-30), step="post", color=col, alpha=0.3, lw=0, zorder=2)
+        a_.axvline(SOGLIA_PAN[j], color="#555555", lw=1, ls=":")
+        a_.axvspan(*FIN_ECC_MEV, color="#fff3c4", lw=0, zorder=0)
+        a_.set(yscale="log", ylim=(1e-8, 1e2), xlim=(0, 15),
+               title="%s panel, %s" % (q, "all events" if not so else "only this panel above threshold"))
+        a_.grid(alpha=0.3); a_.legend(fontsize=7.8, loc="upper right")
+    ax[i, 0].set_ylabel("rate per MeV [Hz]")
+for j, q in enumerate(PAN_NOMI):
+    ax[1, j].set_xlabel("energy in the %s panel [MeV], with the panel response" % q)
+fig.suptitle("Yale panels at LNGS, MC only: Hall A gammas and muons from the LNGS MC, wall captures (step A), neutrons "
+             "simulated with the WC and the 1 mm plate", fontsize=11)
+fig.savefig(OUT + "/pannelli_sovrapposizione_mc_lngs.png", dpi=110, bbox_inches="tight"); plt.show()
+
+righe = []
+for j, q in enumerate(PAN_NOMI):
+    for so in (False, True):
+        c = COMP[(j, so)]; bw = np.diff(EBP)
+        r = {"pannello": q, "eventi": "un pannello solo" if so else "tutti"}
+        for k in ("γ", "μ", "pareti", "n"):
+            r["%s ≥ soglia [/giorno]" % k] = round((c[k] * bw)[EBP[:-1] >= SOGLIA_PAN[j]].sum() * 86400, 1)
+        fin = (EBP[:-1] >= FIN_ECC_MEV[0] - 1e-9) & (EBP[1:] <= FIN_ECC_MEV[1] + 1e-9)
+        for k in ("γ", "μ", "pareti", "n"):
+            r["%s in 4.5-7.5 MeV [/giorno]" % k] = round((c[k] * bw)[fin].sum() * 86400, 2)
+        righe.append(r)
+PAN_SOVR = pd.DataFrame(righe).set_index(["pannello", "eventi"])
+PAN_SOVR.to_csv(OUT + "/pannelli_sovrapposizione_mc_lngs.csv")
+PAN_SOVR'''))
 C.append(md(r"""### 12a. Conclusioni sui neutroni con la lastra e i pannelli (17/12/2026)
 
 38. **Nei pannelli i neutroni sono quelli del passo B.** Con la lastra al posto delle fibre: 21-23 eventi al giorno per
@@ -1761,7 +1915,12 @@ C.append(md(r"""### 12a. Conclusioni sui neutroni con la lastra e i pannelli (17
 40. **Coincidenze WC + pannelli dai neutroni:** WC A∩B ≥ 3 PE con un pannello sopra soglia 0.23-0.24 al giorno, ≥ 5 PE
    0.11; con tutti e tre i pannelli sopra soglia 0.006-0.009 al giorno senza condizioni sul WC e 2·10⁻⁴ al giorno con
    A∩B ≥ 3 PE. Solo l'1.7-1.9% degli eventi dei pannelli sopra soglia accende anche il WC. Nel veto integrato i neutroni
-   non fanno coincidenze che sembrino muoni."""))
+   non fanno coincidenze che sembrino muoni.
+41. **Sovrapposizioni dei pannelli col MC del LNGS** (sezione 12c, figura `pannelli_sovrapposizione_mc_lngs.png`, solo
+   MC). Sopra la soglia del trigger dominano i gamma della sala: 9-13 Hz per pannello (8-11·10⁵ al giorno), contro 11
+   muoni, 17-18 gamma di cattura delle pareti e 13-22 neutroni al giorno. Nella finestra dell'eccesso (4.5-7.5 MeV) i gamma
+   della sala non arrivano: pareti 5.4-5.8, neutroni 1.4-1.7, muoni 0.4-0.5 al giorno per pannello, ~7.4-8 in tutto contro
+   i 16.6-18.0 misurati: lo stesso fattore ~2.3 del passo B. Sopra ~8 MeV restano solo i muoni."""))
 nb = nbf.v4.new_notebook(); nb.cells = C
 nb.metadata["kernelspec"] = {"name": "jupyter-global", "display_name": "jupyter-global", "language": "python"}
 nbf.write(nb, QUI + "/produzione_bouchet.ipynb")
