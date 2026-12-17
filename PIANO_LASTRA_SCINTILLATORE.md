@@ -754,9 +754,10 @@ trascurabile (al punto di lavoro < 0.01% per tanica con τ = 1 ms). La guida res
 guida in PMMA (utente, 16/12).
 
 Gamma di cattura di neutroni (16/12): produzione su Bouchet preparata, 10 anni per sorgente (Fe e Si delle pareti,
-0.0247 Hz ciascuna) per caramella 1 e 2 mm e pila 1 mm, ~550-720 ore di CPU: `docker/bouchet_lastre.sh` (nomi
-`catture_{fe,si}_{1,2}mm`, `pila_catture_{fe,si}_1mm`), istruzioni `docker/produzione_catture_bouchet.md`, riferimenti
-del Mac in `docker/controlla_lastre.py`. Il MC non ha neutroni ne' cascate: un gamma per evento dalle righe.
+0.0247 Hz ciascuna) per caramella 1 mm e pila 1 mm, ~370-490 ore di CPU: `docker/bouchet_lastre.sh` (nomi
+`catture_{fe,si}_1mm`, `pila_catture_{fe,si}_1mm`), istruzioni `docker/produzione_catture_bouchet.md`, riferimenti
+del Mac in `docker/controlla_lastre.py`. Il MC non ha neutroni ne' cascate: un gamma per evento dalle righe. Il 2 mm
+e' stato tolto il 17/12 (utente: "abbiamo gia' indicazioni che 1mm e' la scelta ottimale").
 
 ### Neutroni di Sala A con la lastra, da sola e sopra i pannelli (16-17 dicembre)
 

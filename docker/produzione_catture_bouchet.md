@@ -11,8 +11,8 @@ Oltre ai gamma delle righe di Hall A (fino a 2.6 MeV) nel fondo del LNGS ci sono
 cattura di neutroni termici nelle pareti e nelle strutture, fino a ~8 MeV. Sono pochi
 (~0.025 Hz sulla scatola del WC) ma depositano tanta energia, quindi passano anche soglie che
 tolgono quasi tutte le righe. Finora per le lastre c'erano solo 94 giorni, e solo per la
-caramella da 1 mm. Questa produzione da' **10 anni per sorgente** ai tre readout gia' prodotti
-su Bouchet: caramella 1 mm, caramella 2 mm e pila 1 mm.
+caramella da 1 mm. Questa produzione da' **10 anni per sorgente** ai due readout da 1 mm gia'
+prodotti su Bouchet: caramella 1 mm e pila 1 mm. Il 2 mm non si fa: la scelta e' 1 mm (17/12).
 
 Il MC non ha la fisica adronica: i neutroni non si simulano. Si simulano i gamma che la cattura
 emette, uno per evento, con l'energia estratta dalle righe (non la cascata intera di una
@@ -26,8 +26,6 @@ Tutto e' fissato in `docker/bouchet_lastre.sh`: non serve passare altro.
 |---|---|---|---|---|
 | `lastra_catture_fe_1mm` | Fe | caramella 1 mm | base 46 | ~175 h |
 | `lastra_catture_si_1mm` | Si | caramella 1 mm | base 47 | ~100 h |
-| `lastra_catture_fe_2mm` | Fe | caramella 2 mm | base 48 | ≤ 150 h |
-| `lastra_catture_si_2mm` | Si | caramella 2 mm | base 49 | ≤ 85 h |
 | `lastra_pila_catture_fe_1mm` | Fe | pila 1 mm | base 50 | ≤ 140 h |
 | `lastra_pila_catture_si_1mm` | Si | pila 1 mm | base 51 | ≤ 75 h |
 
@@ -44,11 +42,10 @@ Tutto e' fissato in `docker/bouchet_lastre.sh`: non serve passare altro.
   cambiato dal 72bb53a: cambiano solo gli script.
 - **Tempi** (stima): caramella 1 mm ~80 ms per gamma col Fe e ~46 ms col Si, cioe' pezzi da
   1e5 di ~2.2 e ~1.3 ore. Base: la notte del 4-5/12 sul Mac (Fe 113 ms, Si 65 ms) divisa per
-  1.4, il rapporto Mac/Bouchet dei gamma a righe. Il 2 mm e la pila sono un po' piu' veloci:
-  per eccesso 0.85 e 0.77 volte la caramella 1 mm, come nella prova sul Mac (con muoni e gamma
-  a righe il 2 mm era 1.8 volte piu' veloce, la pila 2.6). Pezzi dentro le 12 ore del job con
-  largo margine. **Totale ~550-720 ore di CPU, ~4.5 GB di pezzi (piu' altrettanto per i file
-  uniti).**
+  1.4, il rapporto Mac/Bouchet dei gamma a righe. La pila e' un po' piu' veloce: per eccesso
+  0.77 volte la caramella 1 mm, come nella prova sul Mac (con muoni e gamma a righe era 2.6
+  volte piu' veloce). Pezzi dentro le 12 ore del job con largo margine. **Totale ~370-490 ore
+  di CPU, ~3 GB di pezzi (piu' altrettanto per i file uniti).**
 
 ## Regole
 
@@ -91,14 +88,14 @@ apptainer exec $SIF cat /opt/wcsim/GIT_COMMIT     # deve dire $C
 ```bash
 cd ~/Testbeam2026_WC
 SIF=$SIF BASE_OUT=~/scratch/wcsim bash docker/bouchet_lastre.sh prova \
-    catture_fe_1mm catture_si_1mm catture_fe_2mm catture_si_2mm pila_catture_fe_1mm pila_catture_si_1mm
+    catture_fe_1mm catture_si_1mm pila_catture_fe_1mm pila_catture_si_1mm
 ```
 
 Crea `~/scratch/wcsim/prova_lastra_*catture_*/`: 21341 gamma (10 giorni) per produzione, 2
-pezzi ciascuna. Quando i `.ok` sono 12:
+pezzi ciascuna. Quando i `.ok` sono 8:
 
 ```bash
-ls ~/scratch/wcsim/prova_lastra_*catture_*/*.ok | wc -l           # 12
+ls ~/scratch/wcsim/prova_lastra_*catture_*/*.ok | wc -l           # 8
 grep -l "G4Exception" ~/scratch/wcsim/prova_lastra_*catture_*/pezzo_*.log | head   # solo avvisi (Analysis_W001): ok
 python3 docker/controlla_lastre.py ~/scratch/wcsim/prova_lastra_*catture_*
 ```
@@ -117,13 +114,13 @@ Stessa shell (con `APPTAINER_BIND`):
 ```bash
 cd ~/Testbeam2026_WC
 SIF=$SIF BASE_OUT=~/scratch/wcsim bash docker/bouchet_lastre.sh produzione \
-    catture_fe_1mm catture_si_1mm catture_fe_2mm catture_si_2mm pila_catture_fe_1mm pila_catture_si_1mm
+    catture_fe_1mm catture_si_1mm pila_catture_fe_1mm pila_catture_si_1mm
 ```
 
-Sottomette 6 job array da 78 pezzi, al massimo 100 pezzi alla volta per produzione.
+Sottomette 4 job array da 78 pezzi, al massimo 100 pezzi alla volta per produzione.
 
 - Stato: `squeue --me`; pezzi finiti: `ls ~/scratch/wcsim/lastra_*catture_*/*.ok | wc -l`
-  (alla fine 468).
+  (alla fine 312).
 - Pezzi falliti o fuori tempo: rilanciare lo stesso comando, rifa' solo i pezzi senza `.ok`.
 - Controllo a meta' strada: `python3 docker/controlla_lastre.py ~/scratch/wcsim/lastra_*catture_*`.
 
@@ -133,7 +130,7 @@ Sottomette 6 job array da 78 pezzi, al massimo 100 pezzi alla volta per produzio
 for d in ~/scratch/wcsim/lastra_*catture_*; do python3 ~/Testbeam2026_WC/docker/unisci_pezzi.py $d; done
 ```
 
-Scrive `lastra_catture_{fe,si}_{1,2}mm_unito.root` e `lastra_pila_catture_{fe,si}_1mm_unito.root`.
-Da mandare a Luigi i sei `_unito.root` con i loro `produzione.txt` (sul cloud, in
+Scrive `lastra_catture_{fe,si}_1mm_unito.root` e `lastra_pila_catture_{fe,si}_1mm_unito.root`.
+Da mandare a Luigi i quattro `_unito.root` con i loro `produzione.txt` (sul cloud, in
 `nmv-data/WC/MC_LNGS/`, come le altre). I pezzi originali restano dove sono finche' Luigi non
 conferma.

@@ -4,7 +4,7 @@
     python3 controlla_lastre.py <cartella> [<cartella> ...]
 
 Ogni cartella e' una produzione di bouchet_lastre.sh (prova_lastra_<nome> o lastra_<nome>, anche coi nomi della pila
-pila_muoni_1mm e pila_gamma_1mm e con quelli delle catture, catture_{fe,si}_{1,2}mm e pila_catture_{fe,si}_1mm): legge i
+pila_muoni_1mm e pila_gamma_1mm e con quelli delle catture, catture_{fe,si}_1mm e pila_catture_{fe,si}_1mm): legge i
 pezzo_*.root che hanno il loro .ok e stampa
 - muoni: generati, frazione con traccia nell'acqua, fotoni arrivati a ciascun PMT per muone nell'acqua (tutti, e senza
   quelli di scintillazione della lastra, Origine 5), frazione di Origine 5;
@@ -43,8 +43,6 @@ RIF = {
     # notte e la prova delle lastre su Bouchet (-8%).
     "catture_fe_1mm": "eventi 56136 e fotoni 3058760 per 1e6 gamma; Origine 5 0.19",
     "catture_si_1mm": "eventi 64992 e fotoni 1549318 per 1e6 gamma; Origine 5 0.20",
-    "catture_fe_2mm": "eventi 57823 e fotoni 3105337 per 1e6 gamma; Origine 5 0.28",
-    "catture_si_2mm": "eventi 66960 e fotoni 1714212 per 1e6 gamma; Origine 5 0.33",
     "pila_catture_fe_1mm": "eventi 56511 e fotoni 3518626 per 1e6 gamma; Origine 5 0.14",
     "pila_catture_si_1mm": "eventi 67054 e fotoni 1911063 per 1e6 gamma; Origine 5 0.20",
 }

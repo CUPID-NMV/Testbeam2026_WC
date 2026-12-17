@@ -35,16 +35,17 @@
 # dell'eccesso dei pannelli (~5e-7 gamma/cm^2/s x 49400 cm^2): in analisi
 # ognuna vale come se il flusso intero fosse suo, come per la notte del 4-5/12
 # (Analysis_lastra/mc_fase1, 94 giorni, solo caramella 1 mm). Qui 10 anni per
-# sorgente e per readout: caramella 1 e 2 mm, pila 1 mm. Nomi
-# catture_{fe,si}_{1,2}mm e pila_catture_{fe,si}_1mm; istruzioni:
-# docker/produzione_catture_bouchet.md.
+# sorgente e per readout: caramella 1 mm e pila 1 mm. Nomi
+# catture_{fe,si}_1mm e pila_catture_{fe,si}_1mm; istruzioni:
+# docker/produzione_catture_bouchet.md. Il 2 mm (semi 48 e 49) e' stato tolto
+# il 17/12 (utente: "abbiamo gia' indicazioni che 1mm e' la scelta ottimale").
 #
 # Uso, sul nodo di login, con bash (NON con sbatch):
 #   SIF=<immagine .sif> BASE_OUT=<cartella> bash bouchet_lastre.sh prova [nomi...]
 #   SIF=<immagine .sif> BASE_OUT=<cartella> bash bouchet_lastre.sh produzione [nomi...]
 #     nomi: muoni_1mm muoni_2mm gamma_1mm gamma_2mm (di serie questi quattro),
 #           pila_muoni_1mm pila_gamma_1mm (la pila: solo se nominati),
-#           catture_fe_1mm catture_si_1mm catture_fe_2mm catture_si_2mm
+#           catture_fe_1mm catture_si_1mm
 #           pila_catture_fe_1mm pila_catture_si_1mm (le catture: solo se nominati)
 #   prova: per ogni nome 2 pezzi piccoli (muoni 10 giorni = 553, gamma 0.004 h
 #          = 199181, catture 10 giorni = 21341) in BASE_OUT/prova_<nome>; poi
@@ -118,12 +119,10 @@ for nome in $NOMI; do
     pila_gamma_1mm) SORG=gamma; T=1; SEMI=45; CONF=lastra_pila ;;
     catture_fe_1mm) SORG=gamma; T=1; SEMI=46; CATT=fe ;;
     catture_si_1mm) SORG=gamma; T=1; SEMI=47; CATT=si ;;
-    catture_fe_2mm) SORG=gamma; T=2; SEMI=48; CATT=fe ;;
-    catture_si_2mm) SORG=gamma; T=2; SEMI=49; CATT=si ;;
     pila_catture_fe_1mm) SORG=gamma; T=1; SEMI=50; CATT=fe; CONF=lastra_pila ;;
     pila_catture_si_1mm) SORG=gamma; T=1; SEMI=51; CATT=si; CONF=lastra_pila ;;
     *) echo "nome sconosciuto: $nome (muoni_1mm muoni_2mm gamma_1mm gamma_2mm pila_muoni_1mm pila_gamma_1mm"
-       echo "  catture_fe_1mm catture_si_1mm catture_fe_2mm catture_si_2mm pila_catture_fe_1mm pila_catture_si_1mm)"; exit 1 ;;
+       echo "  catture_fe_1mm catture_si_1mm pila_catture_fe_1mm pila_catture_si_1mm)"; exit 1 ;;
   esac
   if [ -n "$CATT" ]; then
     # gamma di cattura: 10 anni (87660 h) = 7.79e6 per sorgente, 78 pezzi da 1e5
