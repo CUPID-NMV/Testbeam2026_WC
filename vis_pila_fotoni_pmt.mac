@@ -1,0 +1,23 @@
+# Solo i fotoni che arrivano a un PMT (2026-12-17, utente: "fai vedere tutti i fotoni che arrivano al PMT"), per la GUI
+# della pila. Nella GUI aperta con vis_lastra_pila.mac basta:
+#   /control/execute vis_pila_fotoni_pmt.mac
+# Si salvano tutte le traiettorie dei fotoni (photonFraction 1), coi volumi attraversati (traiettorie "rich"), e si
+# disegnano solo quelle che entrano nel vetro di un PMT (PhysPMT_R = B a x = +440 mm, PhysPMT_L = A a x = -440 mm).
+# Colore secondo dove e' nato il fotone:
+#   verde   nella plastica (lastra, strisce): quasi sempre Cherenkov dell'acqua assorbito e riemesso dal WLS della lastra
+#           (il fotone riemesso e' una traccia nuova, nata nella plastica). La scintillazione della lastra, a 100 fotoni/MeV,
+#           e' l'1.4% dei fotoni ai PMT (muoni verticali, 17/12): il colore dice dove e' nata la traccia, non chi ha fatto la luce
+#   magenta nell'acqua: Cherenkov arrivato al PMT senza passare dal WLS
+# Il muone e il Cherenkov che non arriva ai PMT non si vedono (il filtro li toglie). Per tornare a tutto:
+#   /vis/filtering/trajectories/alPMT/active false     e     /wc/vis/photonFraction 0.02
+/wc/vis/photonFraction 1
+/vis/scene/add/trajectories rich
+/vis/modeling/trajectories/create/drawByOriginVolume nascita
+/vis/modeling/trajectories/nascita/setDefaultRGBA 0 0.55 0 1
+/vis/modeling/trajectories/nascita/set WaterPhys magenta
+/vis/modeling/trajectories/nascita/default/setLineWidth 2
+/vis/modeling/trajectories/select nascita
+/vis/filtering/trajectories/create/encounteredVolumeFilter alPMT
+/vis/filtering/trajectories/alPMT/add PhysPMT_R
+/vis/filtering/trajectories/alPMT/add PhysPMT_L
+/run/beamOn 1

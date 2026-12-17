@@ -1,0 +1,61 @@
+# GUI della pila (2026-12-17, utente: "vorrei vedere un evento Cherenkov nella GUI per il caso della pila"): la
+# configurazione della produzione su Bouchet (lastra_pila_*_1mm, commit 72bb53a): lastra di EJ-286 da 1 mm sul fondo,
+# curva 15 mm, 18 strisce da 18 x 1 mm per lato piegate a S nello spessore (28 mm) e a ventaglio su tutta l'altezza fino
+# al quadrato 18 x 18 mm sotto il PMT H13543 sul coperchio; specchio al 98% con velo d'acqua su strisce e bordi, Teflon.
+# Scintillazione della lastra a 100 fotoni/MeV (il caso dell'analisi).
+#   cd build-arm64-neutroni && ./WCtestbeamSim single_estremita vis_lastra_pila.mac gui
+# Si vede un muone verticale (rosso) a x = 300 mm, vicino alla testata +x, coi fotoni ottici (gialli: uno su 50 per non
+# coprire tutto) e gli elettroni (blu). Nella GUI:
+#   /run/beamOn 1                         un altro muone
+#   /gps/position X Y 300 mm              spostarlo (x lungo la tanica, PMT a x = +-440 mm)
+#   /wc/vis/photonFraction 0.2            piu' fotoni disegnati (0 = nessuno, 1 = tutti: lento)
+/wc/ottica/riflettore teflon
+/wc/lastra/spessore 1
+/wc/lastra/posizione fondo
+/wc/lastra/riflettente true
+/wc/lastra/riflettivita 0.98
+/wc/lastra/veloSpecchio acqua
+/wc/lastra/incartoStrisce specchio
+/wc/lastra/materiale ej286
+/wc/lastra/strisce 0
+/wc/lastra/guida pila
+/wc/lastra/ventaglioPila tutto
+/wc/lastra/altezzaSPila 28
+/wc/lastra/raggioCurva 15
+/wc/lastra/altezzaRastrematura 0
+/wc/lastra/scintillazione 100
+/run/initialize
+/vis/open OGLSQt 1200x850-0+0
+/vis/viewer/set/autoRefresh false
+/vis/verbose errors
+/vis/drawVolume
+/vis/viewer/set/style surface
+/vis/viewer/set/background white
+/vis/geometry/set/visibility World 0 false
+/vis/geometry/set/visibility WaterLogic 0 false
+/vis/geometry/set/forceWireframe TankLogic 0 false
+/vis/geometry/set/forceSolid TankLogic 0 true
+/vis/geometry/set/colour TankLogic 0 0.45 0.45 0.45 0.12
+/vis/geometry/set/colour LastraFondoLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour LastraCurvaLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour BlocchettoLogic 0 1.0 0.5 0.0 0.9
+/vis/geometry/set/colour LogicPMT_R 0 0.0 0.0 0.9 1.0
+/vis/geometry/set/colour LogicPMT_L 0 0.0 0.0 0.9 1.0
+/vis/scene/add/trajectories smooth
+/vis/modeling/trajectories/create/drawByParticleID
+/vis/modeling/trajectories/drawByParticleID-0/set opticalphoton yellow
+/vis/modeling/trajectories/drawByParticleID-0/set mu- red
+/vis/modeling/trajectories/drawByParticleID-0/set e- blue
+/vis/scene/endOfEventAction accumulate
+/vis/viewer/set/upVector 0 0 1
+/vis/viewer/set/viewpointVector -1.0 -1.1 0.7
+/vis/viewer/set/targetPoint 330 0 0 mm
+/vis/viewer/zoomTo 2.6
+/vis/viewer/set/autoRefresh true
+/vis/viewer/flush
+/wc/vis/photonFraction 0.02
+/gps/particle mu-
+/gps/energy 3 GeV
+/gps/direction 0 0 -1
+/gps/position 300 60 300 mm
+/run/beamOn 1

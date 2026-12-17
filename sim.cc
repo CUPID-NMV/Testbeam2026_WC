@@ -21,6 +21,7 @@
 //   ./WCtestbeamSim single                     → interattivo, geometria single
 //   ./WCtestbeamSim single_pan3                → single sopra i tre pannelli di scintillatore del LNGS (ScintPanel)
 //   ./WCtestbeamSim single_estremita           → single senza fibre, lastre WLS alle estremita' o sul fondo (/wc/lastra/)
+//   ./WCtestbeamSim single_estremita_pan3      → single_estremita sopra i tre pannelli del LNGS (come single_pan3)
 //   ./WCtestbeamSim pan1                       → solo il pannello alto di single_pan3, senza WC
 //   ./WCtestbeamSim pan3                       → solo i tre pannelli di single_pan3, senza WC
 //   ./WCtestbeamSim single_wbc                 → interattivo, geometria single WBC (pettini a 330mm)
@@ -51,7 +52,8 @@ int main(int argc, char** argv)
         arg == "single_wbc2_long" || arg == "single_wbc3_long" ||
         arg == "single_wbc2_short" || arg == "single_wbc2_mini" ||
         arg == "single_wbc3_short" || arg == "single_wbc3_mini" ||
-        arg == "single_wbc3" || arg == "single_pan3" || arg == "single_estremita" || arg == "triple" ||
+        arg == "single_wbc3" || arg == "single_pan3" || arg == "single_estremita" || arg == "single_estremita_pan3" ||
+        arg == "triple" ||
         arg == "pan1" || arg == "pan3") {
       geoType = arg;
       interactive = true;
@@ -79,6 +81,8 @@ int main(int argc, char** argv)
     runManager->SetUserInitialization(new SingleModuleDetector(true));
   else if (geoType == "single_estremita") // single senza fibre, lastre WLS alle estremita' (opzione E2, 2026-12-04)
     runManager->SetUserInitialization(new SingleModuleDetector(false, true));
+  else if (geoType == "single_estremita_pan3")  // la lastra sopra i tre pannelli del LNGS (neutroni, 2026-12-17)
+    runManager->SetUserInitialization(new SingleModuleDetector(true, true));
   else if (geoType == "single_wbc")
     runManager->SetUserInitialization(new SingleModuleDetectorWBC());
   else if (geoType == "single_wbc2")

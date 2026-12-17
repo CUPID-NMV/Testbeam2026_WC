@@ -11,6 +11,9 @@ guadagna due:
                    tutta la produzione, uguale in "Eventi" e "Fotoni"
 Nella ntupla "Run": Pezzo e i due semi del pezzo (Seme1, Seme2, dal suo .mac).
 Nel file anche il testo di produzione.txt (TObjString "produzione").
+Le altre ntuple con la colonna EventID (2026-12-16: "Depositi" e "Catture" dei
+neutroni, /wc/output/neutroni) si copiano allo stesso modo, con Pezzo ed
+EventID_globale; senza ntuple in piu' l'uscita e' quella di prima.
 
 Uso:  python3 unisci_pezzi.py <cartella_produzione> [file_uscita.root]
       (uscita di default: <cartella>/<nome_cartella>_unito.root)
@@ -68,15 +71,19 @@ def tipi(albero):
 
 with uproot.open(pezzi[0]) as f0:
     tipi_ev, tipi_fo, tipi_run = tipi(f0["Eventi"]), tipi(f0["Fotoni"]), tipi(f0["Run"])
+    # altre ntuple con EventID (Depositi, Catture dei neutroni): stesso trattamento
+    altre = {k: tipi(f0[k]) for k in f0.keys(filter_classname="TTree", cycle=False)
+             if k not in ("Eventi", "Fotoni", "Run") and "EventID" in f0[k].keys()}
 nuove = {"Pezzo": np.dtype("i4"), "EventID_globale": np.dtype("i8")}
 
 offset = 0
-tot = {"Eventi": 0, "Fotoni": 0, "N_generated": 0}
+tot = {"Eventi": 0, "Fotoni": 0, "N_generated": 0, **{k: 0 for k in altre}}
 with uproot.recreate(uscita) as out:
     t_ev = out.mktree("Eventi", {**tipi_ev, **nuove})
     t_fo = out.mktree("Fotoni", {**tipi_fo, **nuove})
     t_run = out.mktree("Run", {**tipi_run, "Pezzo": np.dtype("i4"),
                                "Seme1": np.dtype("i8"), "Seme2": np.dtype("i8")})
+    t_altre = {k: out.mktree(k, {**v, **nuove}) for k, v in altre.items()}
     for k, p in zip(indici, pezzi):
         with uproot.open(p) as f:
             if tipi(f["Eventi"]) != tipi_ev or tipi(f["Fotoni"]) != tipi_fo:
@@ -85,9 +92,13 @@ with uproot.recreate(uscita) as out:
             ngen = int(run["N_generated"].sum())
             ev = f["Eventi"].arrays(library="np")
             fo = f["Fotoni"].arrays(library="np")
+            if {k for k in altre} != {k for k in f.keys(filter_classname="TTree", cycle=False)
+                                      if k not in ("Eventi", "Fotoni", "Run") and "EventID" in f[k].keys()}:
+                sys.exit(f"{os.path.basename(p)}: ntuple diverse dal primo pezzo")
+            al = {k: f[k].arrays(library="np") for k in altre}
         if len(ev["EventID"]) and ev["EventID"].max() >= ngen:
             sys.exit(f"{os.path.basename(p)}: EventID oltre i generati ({ngen})")
-        for dati in (ev, fo):
+        for dati in (ev, fo, *al.values()):
             n = len(dati["EventID"])
             dati["Pezzo"] = np.full(n, k, dtype="i4")
             dati["EventID_globale"] = dati["EventID"].astype("i8") + offset
@@ -96,9 +107,11 @@ with uproot.recreate(uscita) as out:
         run["Pezzo"] = np.full(nrun, k, dtype="i4")
         run["Seme1"] = np.full(nrun, s1, dtype="i8")
         run["Seme2"] = np.full(nrun, s2, dtype="i8")
-        t_ev.extend(ev)
-        t_fo.extend(fo)
-        t_run.extend(run)
+        for t_, dati in ((t_ev, ev), (t_fo, fo), (t_run, run), *((t_altre[k], al[k]) for k in altre)):
+            if len(next(iter(dati.values()))):          # un pezzo senza righe non si aggiunge
+                t_.extend(dati)
+        for k in altre:
+            tot[k] += len(al[k]["EventID"])
         tot["Eventi"] += len(ev["EventID"])
         tot["Fotoni"] += len(fo["EventID"])
         tot["N_generated"] += ngen
@@ -117,8 +130,11 @@ with uproot.open(uscita) as u:
     assert u["Fotoni"].num_entries == tot["Fotoni"], "righe di Fotoni"
     assert ngen == tot["N_generated"], "N_generated"
     assert len(np.unique(eg)) == len(eg), "EventID_globale ripetuti in Eventi"
+    for k in altre:
+        assert u[k].num_entries == tot[k], "righe di " + k
     orfani = np.setdiff1d(np.unique(fg), eg).size
     assert orfani == 0, f"{orfani} eventi di Fotoni senza riga in Eventi"
 print(f"\n{len(pezzi)} pezzi -> {uscita}")
-print(f"  N_generated {tot['N_generated']}, Eventi {tot['Eventi']}, Fotoni {tot['Fotoni']}")
+print(f"  N_generated {tot['N_generated']}, Eventi {tot['Eventi']}, Fotoni {tot['Fotoni']}"
+      + "".join(f", {k} {tot[k]}" for k in altre))
 print("  controlli OK: righe, generati, EventID_globale unici, ogni fotone ha il suo evento")

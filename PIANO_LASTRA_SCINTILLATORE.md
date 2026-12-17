@@ -757,3 +757,17 @@ Gamma di cattura di neutroni (16/12): produzione su Bouchet preparata, 10 anni p
 0.0247 Hz ciascuna) per caramella 1 e 2 mm e pila 1 mm, ~550-720 ore di CPU: `docker/bouchet_lastre.sh` (nomi
 `catture_{fe,si}_{1,2}mm`, `pila_catture_{fe,si}_1mm`), istruzioni `docker/produzione_catture_bouchet.md`, riferimenti
 del Mac in `docker/controlla_lastre.py`. Il MC non ha neutroni ne' cascate: un gamma per evento dalle righe.
+
+### Neutroni di Sala A con la lastra, da sola e sopra i pannelli (16-17 dicembre)
+
+Sorgenti dei neutroni del passo B (termici, epitermici, veloci di Belli 1989, neutroni dei muoni nella roccia), un anno
+per sorgente, girate sul Mac (`Analysis_lastra/generatori/mc_neutroni_lastra.sh`): WC da solo con caramella 1 e 2 mm e
+pila 1 mm (`single_estremita`), e WC con caramella 1 mm o pila 1 mm sopra i tre pannelli di Yale come al LNGS (geometria
+nuova `single_estremita_pan3`, pannelli senza ottica). Analisi nelle sezioni 7b, 11 e 12 di
+`Analysis_lastra/produzione_bouchet.ipynb`, conclusioni 35-40:
+- ~44 eventi al giorno con luce nel WC, quasi tutti catture; sotto lo 0.01% dei falsi dei gamma a righe a tutti i punti
+  di lavoro: trascurabili. Con i pannelli sotto, il WC vede qualche neutrone con piu' luce (A∩B ≥ 5 PE 1.3 contro 0.5 al
+  giorno con la caramella), ancora trascurabile;
+- nei pannelli 21-23 al giorno sopra 1.8 MeV e 1.4-1.8 al giorno nella finestra dell'eccesso, come col WC a fibre: il
+  readout del WC non cambia il fondo dei pannelli;
+- coincidenze WC (A∩B ≥ 3 PE) + un pannello 0.23 al giorno, con tutti e tre i pannelli 2·10⁻⁴ al giorno.

@@ -87,6 +87,11 @@ SCALA_BUIO = AREA_PMT_NUOVO_MM2 / AREA_PMT_LNGS_MM2   # buio del PMT nuovo / bui
 # controllo dai datasheet, a guadagno ~1e6 per tutti e due: corrente di buio dell'anodo tipica H13543-200 2 nA,
 # H14600-103 0.5 nA (massime 20 e 5 nA): rapporto 4, un po' sotto le aree. Si tiene 6.4, la scelta prudente.
 SCALA_BUIO_DATASHEET = 2.0 / 0.5
+# neutroni di Sala A con la lastra (16/12, generatori/mc_neutroni_lastra.sh): sorgenti gun_neutroni_*.mac del 16/12, eventi
+# di Geant4 divisi nel tempo (dividi_eventi_tempo.py: la cattura arriva ~200 us dopo l'ingresso)
+DIR_NEU = QUI + "/neutroni"
+RATE_NEU_HZ = {"termici": 0.01987, "epitermici": 0.03386, "veloci": 0.01582, "muoni": 1.343e-5}
+NSUB_NEU = 16   # nei file divisi N_generated = generati x 16
 plt.rcParams.update({"font.size": 11})
 pd.set_option("display.width", 250); pd.set_option("display.max_rows", 400); pd.set_option("display.max_columns", 60)
 
@@ -376,6 +381,41 @@ figura_eff(CONF_EPS, "A∩B", SOGLIE[:30], (1, 2, 3, 4, 5, 6, 8), "ε = 23% on e
 PL_EPS = punti(CONF_EPS, "A∩B", SOGLIE[:30])
 PL_EPS.to_csv(OUT + "/punti_di_lavoro_AeB_eps23.csv")
 PL_EPS'''))
+C.append(md(r'''## 7b. Neutroni di Sala A con la lastra
+
+Utente, 16/12: "si, simula i neutroni anche con la lastra". Le sorgenti dei neutroni del 16/12 (Belli 1989: termici,
+epitermici, veloci; Mei & Hime 2006: neutroni dei muoni nella roccia), con la fisica adronica QGSP_BIC_HP, girate sul Mac
+con la geometria delle produzioni di Bouchet (WC da solo, `single_estremita`): caramella 1 mm, pila 1 mm, caramella 2 mm
+(`generatori/mc_neutroni_lastra.sh`). Circa un anno per sorgente (236 anni per i neutroni dei muoni). Ogni evento di
+Geant4 e' diviso in gruppi di fotoni separati da piu' di 2 µs (la cattura arriva ~200 µs dopo l'ingresso, i rinculi
+subito): ogni gruppo e' un evento. PE con la QE dell'H13543 e la scintillazione della lastra riscalata a S = 100, come
+sopra; MC ideale. I neutroni entrano anche nelle sovrapposizioni (sezioni 8, 8b, 10g, in rosa e nel totale) e il
+confronto coi gamma e' nella sezione 11.'''))
+C.append(code(r'''rng_n = np.random.default_rng(SEME + 90)
+NEU, righe = {}, []
+for conf, (guida, t) in (("caramella_1mm", ("caramella", 1)), ("pila_1mm", ("pila", 1)), ("caramella_2mm", ("caramella", 2))):
+    parti = []
+    for src, rate in RATE_NEU_HZ.items():
+        fs = sorted(glob.glob(DIR_NEU + "/%s_%s_divisi/pezzo_*.root" % (conf, src)))
+        if not fs:
+            continue
+        raw = conta("neu_%s_%s" % (conf, src), [(f, k * 10**9, "EventID") for k, f in enumerate(fs)], False, 5)
+        Tn = float(raw["gen"]) / NSUB_NEU / rate
+        N = raw["N"]; keep = 100 / SCI_PROD
+        a = N[:, 0] + rng_n.binomial(N[:, 1], keep); b = N[:, 2] + rng_n.binomial(N[:, 3], keep)
+        parti.append((src, a, b, Tn))
+        m = np.minimum(a, b)
+        righe.append({"configurazione": conf, "sorgente": src, "esposizione [anni]": round(Tn / 86400 / 365.25, 2),
+                      "eventi con PE al giorno": round(((a + b) >= 1).sum() / Tn * 86400, 2),
+                      "A ≥ 1 PE [Hz]": "%.2g" % ((a >= 1).sum() / Tn),
+                      **{"A∩B ≥ %d PE [Hz]" % n: ("%.2g" % ((m >= n).sum() / Tn)) if (m >= n).any() else "< %.1g" % (1.14 / Tn)
+                         for n in (1, 3, 5, 7, 10)}})
+    if parti:
+        NEU[(guida, t)] = dict(a=np.concatenate([q[1] for q in parti]), b=np.concatenate([q[2] for q in parti]),
+                               w=np.concatenate([np.full(len(q[1]), 1 / q[3]) for q in parti]), parti=parti)
+NEU_TAB = pd.DataFrame(righe).set_index(["configurazione", "sorgente"])
+NEU_TAB.to_csv(OUT + "/neutroni_rate.csv")
+NEU_TAB'''))
 C.append(md(r"""## 8. Sovrapposizioni: spettri dei singoli PMT e della somma (solo lastra)
 
 Utente, 11/12: "aggiungi al notebook i plot sovrapposizione (singoli PMT e somma) solo per i MC lastra". Come le
@@ -387,7 +427,8 @@ A + B, **senza nessuna condizione sull'altro PMT**, in rate per PE (Hz). S = 100
   dalla regione del segnale, sopra la coda fittata sugli eventi con un PMT solo), **moltiplicato per il rapporto delle
   aree dei fotocatodi**, 324 mm² dell'H13543 contro 50 mm² dell'H14600 del prototipo (× 6.4). La carica del buio e'
   continua, i PE del MC ideale sono interi: e' un'approssimazione, buona sopra ~1 PE;
-- totale = muoni + gamma a righe + buio (linea nera);
+- neutroni di Sala A (rosa, linea sola, sezione 7b);
+- totale = muoni + gamma a righe + buio + neutroni (linea nera);
 - per 1 mm, i gamma di cattura del ferro della notte (marrone, linea sola, **non nel totale**: flusso incerto, come
   nelle tabelle).
 
@@ -447,6 +488,8 @@ for t in SPESSORI:
     keep = S_SOVR / SCI_PROD
     dc = CONF["lastra %d mm, S = %g /MeV" % (t, S_SOVR)]   # gamma e catture: le stesse estrazioni delle tabelle
     SOVR[t] = dict(mu=pe(RAW[(t, "muoni con luce")], keep), Tmu=T[(t, "muoni")], g=dc["g"], Tg=dc["Tg"])
+    if ("caramella", t) in NEU:
+        SOVR[t]["neu"] = NEU[("caramella", t)]   # neutroni (sezione 7b)
     if t == 1:
         SOVR[t]["fe"], SOVR[t]["Tfe"] = dc["cat"]["catture Fe"]
 BORDI = np.concatenate([np.arange(0.5, 10.6, 1.0), 10.5 * 10 ** (0.1 * np.arange(1, 25))])
@@ -467,6 +510,7 @@ def scala(a_, r, col, lab, riempi=True, lw=1.6, z=3):
 
 
 COL["buio"] = "#1f77b4"
+COL["neu"] = "#e377c2"
 _ACC = {}
 
 
@@ -474,7 +518,7 @@ def accidentali_toy(t, s):
     # eventi gamma che passano A >= s e B >= s solo grazie a un impulso di buio nel cancello dell'altro PMT: un
     # evento per ognuno, col peso W x rate del buio che basta (Hz); la carica del buio estratta dalla tabella
     if (t, s) not in _ACC:
-        d = SOVR[t]; a, b = d["g"]; rng_b = np.random.default_rng(SEME + 31 + t)
+        d = SOVR[t]; a, b = d["g"]; rng_b = np.random.default_rng(SEME + 31 + (t if isinstance(t, int) else 7))
         m1 = (b >= s) & (a < s); g1 = estrai_buio("A", s - a[m1], rng_b); w1 = W_COINC_S * buio_sopra("A", s - a[m1]) / d["Tg"]
         m2 = (a >= s) & (b < s); g2 = estrai_buio("B", s - b[m2], rng_b); w2 = W_COINC_S * buio_sopra("B", s - b[m2]) / d["Tg"]
         _ACC[(t, s)] = (np.concatenate([a[m1] + g1, a[m2]]), np.concatenate([b[m1], b[m2] + g2]), np.concatenate([w1, w2]))
@@ -497,12 +541,20 @@ def pannello(a_, t, var, soglia=None):
         rd = sum(buio_nei_bin(v, BORDI) for v in pmt) / LARGH
         lab_d = "PMT dark noise (LNGS model x %.1f, photocathode area): %.0f Hz ≥ 1 PE" % (
             SCALA_BUIO, sum(buio_sopra(v, 1.0) for v in pmt))
-    tot = rm + rg + rd
-    a_.stairs(np.where(tot > 0, tot, np.nan), BORDI, color="black", lw=2.8, label="total (muons + gamma lines + dark)", zorder=1)
+    rn, lab_n = np.zeros(len(LARGH)), None
+    if "neu" in d:   # neutroni di Sala A (sezione 7b)
+        nn = d["neu"]; mn = sel((nn["a"], nn["b"])); xn = f((nn["a"], nn["b"]))[mn]; wn = nn["w"][mn]
+        rn = np.histogram(xn, BORDI, weights=wn)[0] / LARGH
+        lab_n = "Hall A neutrons (thermal, epithermal, fast, from muons): %.2g Hz %s" % (wn[xn >= 1].sum(), cond)
+    tot = rm + rg + rd + rn
+    a_.stairs(np.where(tot > 0, tot, np.nan), BORDI, color="black", lw=2.8,
+              label="total (muons + gamma lines + dark%s)" % (" + neutrons" if lab_n else ""), zorder=1)
     scala(a_, rg, COL["g"], "Hall A gamma lines: %.3g Hz %s" % ((xg >= 1).sum() / d["Tg"], cond))
     scala(a_, rm, COL["mu"], "AGATA muons: %.2e Hz %s (%.1f per day), median %.0f PE" % (
         (xm >= 1).sum() / d["Tmu"], cond, (xm >= 1).sum() / d["Tmu"] * 86400, np.median(xm[xm >= 1])))
     scala(a_, rd, COL["buio"], lab_d)
+    if lab_n:
+        scala(a_, rn, COL["neu"], lab_n, riempi=False, lw=2.0, z=4)
     if "fe" in d:
         xf = f(d["fe"])[sel(d["fe"])]
         scala(a_, spettro(xf, d["Tfe"]), COL["fe"], "Fe capture gammas (night run; not in total): %.2g Hz %s" % (
@@ -1487,6 +1539,229 @@ C.append(md(r"""### 10d. Conclusioni sulla pila (15/12/2026)
    quale dei due pesa di piu'; lo specchio speculare al 98% e un velo d'acqua sottile sono ipotesi costruttive da
    verificare; per la pila mancano le catture (per la caramella sono ≤ 10⁻³ Hz); il buio dei PMT nella coincidenza e'
    trascurabile (sezione 8c, stesso PMT). Il recupero dalle taniche vicine e' nella sezione 10e."""))
+C.append(md(r'''### 10g. Sovrapposizioni con la pila: singoli PMT e somma
+
+Utente, 16/12: "non mi hai mostrato i plot sovrapposizione con la pila". Le figure delle sezioni 8 e 8b, con la caramella
+da 1 mm sopra e la pila da 1 mm sotto, S = 100: spettro in PE del PMT A, del PMT B e della somma A + B, prima senza
+condizioni e poi con A ≥ 5 e B ≥ 5 PE. Componenti: muoni AGATA (arancio, tutti quelli che danno almeno un PE), gamma a
+righe (verde), buio dei PMT (blu, modello del LNGS × 6.4 per l'area dell'H13543; con la condizione, le coincidenze
+casuali gamma + buio), totale (nero). I gamma di cattura del ferro (marrone, non nel totale) ci sono solo per la
+caramella: per la pila non sono ancora stati prodotti.'''))
+C.append(code(r'''RAW[("pila", "muoni con luce")] = conta("bouchet_pila_muoni_1mm_con_luce", [(FILE_PILA["muoni"], 0, "EventID_globale")], False, 5)
+dp = CONF_P["pila 1 mm, S = %g /MeV" % S_SOVR]   # gamma: le stesse estrazioni delle tabelle della sezione 10
+SOVR["pila"] = dict(mu=pe_p(RAW[("pila", "muoni con luce")], S_SOVR / SCI_PROD), Tmu=T[("pila", "muoni")], g=dp["g"], Tg=dp["Tg"])
+if ("pila", 1) in NEU:
+    SOVR["pila"]["neu"] = NEU[("pila", 1)]   # neutroni (sezione 7b)
+print("pila: muoni con almeno un PE %d" % len(RAW[("pila", "muoni con luce")]["ev"]))
+RIGHE_P = [(1, "candy strips"), ("pila", "stack")]
+for soglia, suff in ((None, ""), (5, "_AeB_5pe")):
+    cond = "no condition on the other PMT" if soglia is None else "both PMTs ≥ %d PE" % soglia
+    fig, ax = plt.subplots(2, 2, figsize=(16, 11), sharex=True, sharey=True, gridspec_kw={"hspace": 0.12, "wspace": 0.04})
+    for i, (k, lab) in enumerate(RIGHE_P):
+        for j, v in enumerate(("A", "B")):
+            pannello(ax[i, j], k, v, soglia)
+            ax[i, j].set_title("plate 1 mm, %s, %s, %s" % (lab, NOMI_PMT[v], cond), fontsize=11)
+        ax[i, 0].set_ylabel("rate per PE [Hz]")
+    for j, v in enumerate(("A", "B")):
+        ax[1, j].set_xlabel("PE in %s" % NOMI_PMT[v])
+    fig.suptitle("Ideal MC, EJ-286 plate 1 mm on the bottom, H13543, scintillation %g photons/MeV: candy strips (Al mirror 90%%, "
+                 "air film) vs stack (mirror 98%%, water film)" % S_SOVR, fontsize=11)
+    fig.savefig(OUT + "/pila_sovrapposizione_singoli_pmt%s.png" % suff, dpi=110, bbox_inches="tight"); plt.show()
+    fig, ax = plt.subplots(2, 1, figsize=(13, 11), sharex=True, sharey=True, gridspec_kw={"hspace": 0.12})
+    for i, (k, lab) in enumerate(RIGHE_P):
+        pannello(ax[i], k, "A+B", soglia)
+        ax[i].set(title="plate 1 mm, %s, sum A + B, %s" % (lab, "no condition on each PMT" if soglia is None else cond),
+                  ylabel="rate per PE [Hz]")
+    ax[1].set_xlabel("PE of A + PE of B")
+    fig.suptitle("Ideal MC, EJ-286 plate 1 mm, H13543, scintillation %g photons/MeV: candy strips vs stack" % S_SOVR, fontsize=11)
+    fig.savefig(OUT + "/pila_sovrapposizione_somma%s.png" % suff, dpi=110, bbox_inches="tight"); plt.show()
+
+# rate sopra alcune soglie e dove i muoni superano i gamma a righe, senza condizioni e con A e B >= 5 PE
+righe = []
+for k, lab in RIGHE_P:
+    d = SOVR[k]
+    for soglia in (None, 5):
+        sm = np.ones(len(d["mu"][0]), bool) if soglia is None else (d["mu"][0] >= soglia) & (d["mu"][1] >= soglia)
+        sg = np.ones(len(d["g"][0]), bool) if soglia is None else (d["g"][0] >= soglia) & (d["g"][1] >= soglia)
+        for v, f in VARS.items():
+            xm, xg = f(d["mu"])[sm], f(d["g"])[sg]
+            rm, rg = spettro(xm, d["Tmu"]), spettro(xg, d["Tg"])
+            kk = np.nonzero((rm > rg) & (BORDI[:-1] >= 1))[0]
+            r = {"guida": {"candy strips": "caramella", "stack": "pila"}[lab], "condizione": "nessuna" if soglia is None else "A e B ≥ 5 PE",
+                 "spettro": v, "gamma ≥ 1 PE [Hz]": "%.3g" % ((xg >= 1).sum() / d["Tg"]),
+                 "muoni > gamma da [PE]": "%.0f" % BORDI[kk[0]] if len(kk) else "-"}
+            for n in (10, 20, 50):
+                kg = int((xg >= n).sum())
+                r["gamma ≥%d [Hz]" % n] = "%.3g" % (kg / d["Tg"]) if kg else "< %.2g" % (1.14 / d["Tg"])
+                r["muoni ≥%d [Hz]" % n] = "%.2g" % ((xm >= n).sum() / d["Tmu"])
+            righe.append(r)
+SOV_P = pd.DataFrame(righe).set_index(["condizione", "spettro", "guida"]).sort_index()
+SOV_P.to_csv(OUT + "/pila_sovrapposizione_rate_sopra_soglia.csv")
+SOV_P'''))
+C.append(md(r"""### 10h. Conclusioni sulle sovrapposizioni della pila (16/12/2026)
+
+32. **Stesse forme della caramella, spostate verso l'alto** (sezione 10g; figure `pila_sovrapposizione_singoli_pmt.png`,
+   `pila_sovrapposizione_somma.png` e le due `_AeB_5pe`). Muoni: mediana 56 contro 45 PE sul singolo PMT, 113 contro 91 PE
+   sulla somma. Gamma a righe: 91.9 contro 80.6 Hz con almeno 1 PE su un PMT, 132 contro 120 Hz sulla somma, e la coda va
+   piu' lontano (A ≥ 50 PE: 0.0039 contro 0.0014 Hz; sulla somma i gamma arrivano a ~170 PE contro ~130).
+33. **Senza condizioni i gamma coprono i muoni fino a ~130 PE**, sul singolo PMT e sulla somma, come con la caramella; il
+   buio dei PMT (× 6.4 per l'area) pesa allo stesso modo sotto ~3 PE.
+34. **Con A e B ≥ 5 PE** la pila tiene 8.6 muoni al giorno (caramella 8.5) ma il doppio dei gamma, 0.96 contro 0.47 Hz: la
+   luce in piu' accende piu' spesso anche il secondo PMT nei gamma. E' lo stesso motivo per cui il suo punto di lavoro a
+   falsi < 0.1 Hz sta a 9 PE invece di 7 (punto 22). Le coincidenze casuali gamma + buio restano trascurabili (9·10⁻⁶ Hz).
+   Anche con la pila a separare i muoni e' la soglia sul PMT meno illuminato, non la somma."""))
+C.append(md(r'''## 11. Neutroni contro gamma a righe
+
+Rate dei neutroni di Sala A (sezione 7b, somma delle quattro sorgenti) contro i gamma a righe, alle soglie A∩B ≥ n e ai
+punti di lavoro a falsi < 0.1 / 0.01 / 0.001 Hz (sezioni 3 e 10a), MC ideale; poi con ε = 23% (ogni PE dei neutroni
+sopravvive col 23%, come per i gamma). S = 100.'''))
+C.append(code(r'''rng_ne = np.random.default_rng(SEME + 91)
+CONFRONTO_N = {("caramella", 1): (CONF["lastra 1 mm, S = 100 /MeV"], CONF_EPS["lastra 1 mm, S = 100 /MeV"], "caramella 1 mm"),
+               ("caramella", 2): (CONF["lastra 2 mm, S = 100 /MeV"], CONF_EPS["lastra 2 mm, S = 100 /MeV"], "caramella 2 mm"),
+               ("pila", 1): (CONF_P["pila 1 mm, S = 100 /MeV"], CONF_P_EPS["pila 1 mm, S = 100 /MeV"], "pila 1 mm")}
+righe = []
+for k, (dg, dge, nome) in CONFRONTO_N.items():
+    if k not in NEU:
+        continue
+    nn = NEU[k]; mn = np.minimum(nn["a"], nn["b"])
+    ae, be = rng_ne.binomial(nn["a"], EPS), rng_ne.binomial(nn["b"], EPS); mne = np.minimum(ae, be)
+    cg, cge = curva(dg), curva(dge)
+    n_pl = {fh: int(cg["n"].values[np.nonzero(cg["rate"].values < fh)[0][0]]) for fh in FALSI_HZ}
+    n_ple = {fh: int(cge["n"].values[np.nonzero(cge["rate"].values < fh)[0][0]]) for fh in FALSI_HZ[:2]}
+    for scen, m_, c_, soglie in (("MC ideale", mn, cg, [1, 3, 5] + [n_pl[fh] for fh in FALSI_HZ]),
+                                 ("ε = 23%", mne, cge, [1, 2, 3, 5] + [n_ple[fh] for fh in FALSI_HZ[:2]])):
+        for n in dict.fromkeys(soglie):
+            rn = nn["w"][m_ >= n].sum(); rg = c_["rate"].values[n - 1]; zg = bool(c_["zero"].values[n - 1])
+            pl = [("< %g Hz" % fh) for fh, v in (n_pl if scen == "MC ideale" else n_ple).items() if v == n]
+            righe.append({"configurazione": nome, "scenario": scen, "A∩B ≥ n [PE]": n, "punto di lavoro": ", ".join(pl) or "",
+                          "neutroni [Hz]": "%.2g" % rn if rn > 0 else "0",
+                          "gamma a righe [Hz]": ("< %.2g" % rg) if zg else "%.3g" % rg,
+                          "neutroni / gamma [%]": "%.2g" % (100 * rn / rg) if (rn > 0 and not zg) else "-"})
+NEU_CONF = pd.DataFrame(righe).set_index(["configurazione", "scenario", "A∩B ≥ n [PE]"])
+NEU_CONF.to_csv(OUT + "/neutroni_contro_gamma.csv")
+NEU_CONF'''))
+C.append(md(r"""### 11a. Conclusioni sui neutroni (17/12/2026)
+
+35. **Quanti sono.** Con la lastra i neutroni di Sala A danno ~44 eventi al giorno con almeno un PE (caramella 1 mm 43.7,
+   pila 45.8, caramella 2 mm 42.9; il WC di oggi con le fibre ne dava ~41): 7 dai termici, 24 dagli epitermici, 13 dai
+   veloci, 0.01 dai neutroni dei muoni. Quasi tutti sono catture: tutti gli eventi dei termici e il 99.7% di quelli degli
+   epitermici arrivano decine o centinaia di µs dopo l'ingresso del neutrone (veloci: due terzi ritardati, il resto subito).
+36. **Contro i gamma a righe sono trascurabili ovunque.** Sul singolo PMT 4·10⁻⁴ Hz contro 81-92 Hz di gamma (sei ordini
+   di grandezza sotto il totale nelle sovrapposizioni); in coincidenza A∩B ≥ 1 PE 3·10⁻⁴ Hz contro 42-52 Hz. Ai punti di
+   lavoro restano sotto lo 0.01% dei falsi: caramella 1 mm 1.8·10⁻⁶ Hz a ≥ 7 PE (0.002% di 0.098 Hz), pila 1.7·10⁻⁶ Hz a
+   ≥ 9 PE; con ε = 23% a ≥ 3 PE 5.5·10⁻⁷ Hz (caramella) e 1.2·10⁻⁶ Hz (pila). Punti di lavoro ed efficienze non cambiano.
+37. **Limiti:** il flusso e' quello di Belli 1989 (veloci con spettro piatto: ipotesi), la scatola delle sorgenti e' quella
+   della sala con i pannelli ma senza pannelli (WC da solo, come le produzioni di Bouchet); un anno per sorgente: le code
+   oltre ~10 PE in coincidenza hanno pochi eventi, ma stanno comunque 4-5 ordini di grandezza sotto i gamma."""))
+C.append(md(r'''## 12. Neutroni con la lastra e i pannelli di Yale (come al LNGS)
+
+Utente, 17/12: "perche' non inserisci sia WC che i pannelli anche nei neutroni, la fisica a LNGS e' la stessa per entrambe
+le tecnologie". Geometria nuova `single_estremita_pan3` (`sim.cc`: la stessa classe di `single_pan3` con la lastra al posto
+delle fibre, cioe' `SingleModuleDetector(true, true)`): WC con la lastra sopra i tre pannelli di Yale nella posizione
+misurata al LNGS. Pannelli senza ottica, come nel passo B dei neutroni: solo energia depositata, elettrone-equivalente
+(Birks sui rinculi). Stesse sorgenti e stessa statistica della sezione 7b, caramella 1 mm e pila 1 mm
+(`mc_neutroni_lastra.sh 8 "caramella_1mm_pan3 pila_1mm_pan3"`); eventi divisi nel tempo (gruppi separati da piu' di 2 µs).
+
+- **WC:** A∩B ≥ n PE come prima (S = 100, MC ideale), da confrontare col WC da solo (sezione 7b).
+- **Pannelli:** energia per pannello; soglia del trigger ~1.8 MeV (soglie dei SiPM al LNGS 1.75-1.85 MeV); finestra
+  dell'eccesso 4.5-7.5 MeV con un pannello solo sopra soglia, come nel passo B (1.4 / 1.6 / 1.4 al giorno per pannello,
+  col WC a fibre).
+- **Coincidenze WC + pannelli** nello stesso gruppo: il fondo del veto integrato dovuto ai neutroni.'''))
+C.append(code(r'''SOGLIA_PAN_MEV = 1.8
+FIN_ECC_MEV = (4.5, 7.5)
+PAN_NOMI = ("top", "mid", "bot")
+rng_np = np.random.default_rng(SEME + 95)
+NEUP = {}
+for conf in ("caramella_1mm_pan3", "pila_1mm_pan3"):
+    blocchi = []
+    for src, rate in RATE_NEU_HZ.items():
+        fs = sorted(glob.glob(DIR_NEU + "/%s_%s_divisi/pezzo_*.root" % (conf, src)))
+        if not fs:
+            continue
+        raw = conta("neu_%s_%s" % (conf, src), [(f, k * 10**9, "EventID") for k, f in enumerate(fs)], False, 5)
+        ev, E, gen = [], [], 0
+        for k, f in enumerate(fs):
+            u = uproot.open(f)
+            gen += int(u["Run"]["N_generated"].array(library="np").sum())
+            e = u["Eventi"].arrays(["EventID"] + ["Edep_panel_%s_MeV" % q for q in PAN_NOMI], library="np")
+            ev.append(e["EventID"].astype(np.int64) + k * 10**9)
+            E.append(np.column_stack([e["Edep_panel_%s_MeV" % q] for q in PAN_NOMI]))
+        ev = np.concatenate(ev); E = np.concatenate(E)
+        Tn = gen / NSUB_NEU / rate
+        N = np.zeros((len(ev), 4), np.int64)
+        i = np.searchsorted(raw["ev"], ev); ok = (i < len(raw["ev"])) & (raw["ev"][np.minimum(i, len(raw["ev"]) - 1)] == ev)
+        N[ok] = raw["N"][i[ok]]
+        a = N[:, 0] + rng_np.binomial(N[:, 1], 0.1); b = N[:, 2] + rng_np.binomial(N[:, 3], 0.1)
+        blocchi.append(dict(src=src, a=a, b=b, E=E, w=np.full(len(ev), 1 / Tn), T=Tn, wc_tutti=int(ok.sum()), wc_raw=len(raw["ev"])))
+    NEUP[conf] = blocchi
+    print("%s: %s" % (conf, ", ".join("%s %.2f anni, %d gruppi (WC con PE trovati %d su %d)" % (
+        b_["src"], b_["T"] / 86400 / 365.25, len(b_["a"]), b_["wc_tutti"], b_["wc_raw"]) for b_ in blocchi)))
+
+GIORNO = 86400.0
+righe = []
+for conf, blocchi in NEUP.items():
+    a = np.concatenate([q["a"] for q in blocchi]); b = np.concatenate([q["b"] for q in blocchi])
+    E = np.concatenate([q["E"] for q in blocchi]); w = np.concatenate([q["w"] for q in blocchi]) * GIORNO
+    m = np.minimum(a, b); sopra = E >= SOGLIA_PAN_MEV; npan = sopra.sum(axis=1)
+    guida, tt = ("caramella", 1) if conf.startswith("caramella") else ("pila", 1)
+    r = {"configurazione": conf.replace("_pan3", " + pannelli")}
+    for n in (1, 3, 5):
+        r["WC A∩B ≥ %d PE [/giorno]" % n] = round(w[m >= n].sum(), 3)
+        nn = NEU[(guida, tt)]
+        r["WC da solo (sez. 7b) A∩B ≥ %d PE [/giorno]" % n] = round(nn["w"][np.minimum(nn["a"], nn["b"]) >= n].sum() * GIORNO, 3)
+    for j, q in enumerate(PAN_NOMI):
+        r["pannello %s ≥ %.1f MeV [/giorno]" % (q, SOGLIA_PAN_MEV)] = round(w[sopra[:, j]].sum(), 2)
+    for j, q in enumerate(PAN_NOMI):
+        sel = (E[:, j] >= FIN_ECC_MEV[0]) & (E[:, j] < FIN_ECC_MEV[1]) & (npan == 1)
+        r["%s in %.1f-%.1f MeV, solo [/giorno]" % (q, *FIN_ECC_MEV)] = round(w[sel].sum(), 2)
+    r["tre pannelli ≥ soglia [/giorno]"] = round(w[npan == 3].sum(), 4)
+    for n in (1, 3, 5):
+        r["WC A∩B ≥ %d e un pannello ≥ soglia [/giorno]" % n] = round(w[(m >= n) & (npan >= 1)].sum(), 4)
+    r["WC A∩B ≥ 3 e tre pannelli [/giorno]"] = round(w[(m >= 3) & (npan == 3)].sum(), 5)
+    r["pannelli ≥ soglia con WC ≥ 1 PE in A o B [%]"] = round(100 * w[(npan >= 1) & ((a + b) >= 1)].sum() / w[npan >= 1].sum(), 2)
+    righe.append(r)
+NEUP_TAB = pd.DataFrame(righe).set_index("configurazione")
+NEUP_TAB.to_csv(OUT + "/neutroni_lastra_e_pannelli.csv")
+
+# spettri dei pannelli (energia elettrone-equivalente), caramella; in coincidenza col WC (A∩B >= 1 PE)
+eb_ = np.arange(0, 12.01, 0.25); ec_ = 0.5 * (eb_[1:] + eb_[:-1])
+fig, ax = plt.subplots(1, 3, figsize=(19, 5.8), sharey=True, gridspec_kw={"wspace": 0.05})
+for conf, col in (("caramella_1mm_pan3", "#1f77b4"), ("pila_1mm_pan3", "#d62728")):
+    blocchi = NEUP[conf]
+    a = np.concatenate([q["a"] for q in blocchi]); b = np.concatenate([q["b"] for q in blocchi])
+    E = np.concatenate([q["E"] for q in blocchi]); w = np.concatenate([q["w"] for q in blocchi]) * GIORNO
+    m = np.minimum(a, b)
+    for j, q in enumerate(PAN_NOMI):
+        h = np.histogram(E[:, j], eb_, weights=w)[0] / np.diff(eb_)
+        hc = np.histogram(E[:, j][m >= 1], eb_, weights=w[m >= 1])[0] / np.diff(eb_)
+        lab = {"caramella_1mm_pan3": "candy strips", "pila_1mm_pan3": "stack"}[conf]
+        ax[j].stairs(np.where(h > 0, h, np.nan), eb_, color=col, lw=1.8, label="%s: all neutron events" % lab)
+        ax[j].stairs(np.where(hc > 0, hc, np.nan), eb_, color=col, lw=1.2, alpha=0.6,
+                     label="%s: with WC A∩B ≥ 1 PE" % lab)
+for j, q in enumerate(PAN_NOMI):
+    ax[j].axvline(SOGLIA_PAN_MEV, color="#555555", lw=1, ls=":")
+    ax[j].axvspan(*FIN_ECC_MEV, color="#fff3c4", lw=0, zorder=0)
+    ax[j].set(yscale="log", xlabel="energy in the %s panel [MeV, electron equivalent]" % q, title="%s panel" % q, xlim=(0, 12))
+    ax[j].grid(alpha=0.3); ax[j].legend(fontsize=8.5, loc="upper right")
+ax[0].set_ylabel("events per day per MeV")
+fig.suptitle("Hall A neutrons, WC with EJ-286 plate 1 mm above the three Yale panels (LNGS mounting), panel optics off; "
+             "dotted: trigger threshold ~1.8 MeV, yellow: excess window 4.5-7.5 MeV", fontsize=11)
+fig.savefig(OUT + "/neutroni_lastra_e_pannelli_spettri.png", dpi=110, bbox_inches="tight"); plt.show()
+NEUP_TAB.T'''))
+C.append(md(r"""### 12a. Conclusioni sui neutroni con la lastra e i pannelli (17/12/2026)
+
+38. **Nei pannelli i neutroni sono quelli del passo B.** Con la lastra al posto delle fibre: 21-23 eventi al giorno per
+   pannello sopra 1.8 MeV, e nella finestra dell'eccesso (4.5-7.5 MeV, un pannello solo) 1.5 / 1.8 / 1.6 al giorno con la
+   caramella e 1.6 / 1.7 / 1.4 con la pila, contro 1.4 / 1.6 / 1.4 del passo B col WC a fibre. Il readout del WC non
+   cambia il fondo dei pannelli: l'eccesso misurato (16.6-18.0 al giorno) resta 2.4-2.7 volte sopra, come prima.
+39. **Nel WC i pannelli sotto aggiungono un po' di neutroni con tanta luce:** A∩B ≥ 1 PE 26.7 al giorno contro 26.0 senza
+   pannelli (caramella), ≥ 5 PE 1.3 contro 0.5 al giorno (pila 2.1 contro 1.0): gamma di cattura nei pannelli (cloro del
+   neoprene, alluminio) che arrivano nell'acqua. Resta trascurabile: ai punti di lavoro i gamma a righe fanno ~8400 (≥ 7
+   PE, caramella) e 2650 al giorno (≥ 3 PE con ε = 23%).
+40. **Coincidenze WC + pannelli dai neutroni:** WC A∩B ≥ 3 PE con un pannello sopra soglia 0.23-0.24 al giorno, ≥ 5 PE
+   0.11; con tutti e tre i pannelli sopra soglia 0.006-0.009 al giorno senza condizioni sul WC e 2·10⁻⁴ al giorno con
+   A∩B ≥ 3 PE. Solo l'1.7-1.9% degli eventi dei pannelli sopra soglia accende anche il WC. Nel veto integrato i neutroni
+   non fanno coincidenze che sembrino muoni."""))
 nb = nbf.v4.new_notebook(); nb.cells = C
 nb.metadata["kernelspec"] = {"name": "jupyter-global", "display_name": "jupyter-global", "language": "python"}
 nbf.write(nb, QUI + "/produzione_bouchet.ipynb")

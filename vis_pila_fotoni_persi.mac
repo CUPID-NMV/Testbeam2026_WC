@@ -1,0 +1,15 @@
+# Solo i fotoni che NON arrivano a un PMT (2026-12-17, utente: "e' possibile visualizzare solo i fotoni che non
+# arrivano al PMT?"), da eseguire nella GUI della pila DOPO vis_pila_fotoni_pmt.mac (che crea il filtro alPMT e salva
+# tutte le traiettorie):
+#   /control/execute vis_pila_fotoni_persi.mac
+# Il filtro alPMT si inverte (le traiettorie che non entrano nel vetro di un PMT) e se ne aggiunge uno che tiene solo i
+# fotoni ottici (il muone e gli elettroni spariscono). Colori come prima: verde = nato nella plastica (riemesso dal
+# WLS), magenta = nato nell'acqua (Cherenkov). Tutti insieme sono migliaia e riempiono la tanica (rimbalzano a lungo sul
+# Teflon): se ne disegna uno su 50, a caso, con un muone nuovo. Per vederli tutti: /wc/vis/photonFraction 1 e
+# /run/beamOn 1. Per tornare ai fotoni che arrivano: /vis/filtering/trajectories/alPMT/invert false e
+# /wc/vis/photonFraction 1, /run/beamOn 1
+/vis/filtering/trajectories/alPMT/invert true
+/vis/filtering/trajectories/create/particleFilter soloFotoni
+/vis/filtering/trajectories/soloFotoni/add opticalphoton
+/wc/vis/photonFraction 0.02
+/run/beamOn 1

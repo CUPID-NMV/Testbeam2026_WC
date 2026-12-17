@@ -30,6 +30,8 @@ volte i gamma, fra dark count, crosstalk e PDE.
 - **Volume mondo**: 18 × 6 × 6 m (±9 m in X per coprire fasci inclinati fino a 75°)
 
 ### Lastre WLS alle estremita', senza fibre (`single_estremita`, 2026-12-04)
+Con `single_estremita_pan3` (2026-12-17) la stessa tanica con la lastra sta sopra i tre pannelli di Yale nella posizione
+misurata al LNGS, come `single_pan3` (`SingleModuleDetector(true, true)`); usata per i neutroni con la lastra.
 Opzione E2 del piano della lastra (`PIANO_LASTRA_SCINTILLATORE.md`), chiesta dall'utente: stessa tanica, stesso
 rivestimento, stessi PMT a X = ±440 mm, **niente fibre e niente pettini**. Su ognuna delle due pareti corte, nell'acqua:
 - **lastra** di acrilico con bis-MSB (WLS non scintillante, come le piastre dell'OD di Super-K), 358 mm di larghezza, a
